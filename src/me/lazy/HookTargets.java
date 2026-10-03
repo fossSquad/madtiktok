@@ -19,6 +19,8 @@ public final class HookTargets<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<
     public static final String CONVERSATION_HELPER = "X.0TNa";
     public static final String XLATE_STORE_CLASS = "X.1LoS";
     public static final String XLATE_GATE_CLASS = "X.09UJ";
+    public static final String XLATE_NODEFAULT_CLASS = "X.0m8I";
+    public static final String TUX_ACTION_ITEM = "X.0Y5Y";
     public static final String RECALL_RECV = "X.0RiW";
     public static final String SEND_CENTER = "X.0RYK";
     public static final String RECALL_UPDATER = "X.0RdK";
@@ -81,6 +83,9 @@ public final class HookTargets<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<
     public static final String CONV_MAP = "LJJIJIIJIL";
     public static final String XLATE_KEVA = "LJJJJLI";
     public static final String XLATE_ACTIVE = "LIZIZ";
+    public static final String XLATE_ACTIVE_SET = "LJIIIIZZ";
+    public static final String XLATE_MASTER = "LIZ";
+    public static final String XLATE_CTA_SHOWN = "LJFF";
     public static final String XLATE_GATE_CURRENT = "LIZJ";
     public static final String XLATE_STORE_ACTIVE = "LIZLLL";
     public static final String SLOT_BIND = "Xp";
@@ -136,6 +141,23 @@ public final class HookTargets<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<
     public static final String F_LP_ITEM_ENUM = "LIZIZ";
     public static final String F_LP_ITEM_ICON = "LIZJ";
     public static final String F_LP_ICON_RES = "LIZ";
+    public static final String GHOST_MODE = "X.12dq";
+    public static final String GHOST_MANAGER = "X.1KTU";
+    public static final String GHOST_ACTIVATE = "LIZJ";
+    public static final String GHOST_INIT = "LJI";
+    public static final String COMMENT_REPOST_GATE_CLASS = "X.0on5";
+    public static final String COMMENT_REPOST_GATE = "LIZ";
+    public static final String COMMENT_DATE_HELPER = "X.0oUI";
+    public static final String VIDEO_AUTHOR_STATE = "X.0d4I";
+    public static final String COMMENT_DATE_BIND = "L8";
+    public static final String COMMENT_BOUND_MODEL = "D6";
+    public static final String COMMENT_DATE_FORMAT = "LJFF";
+    public static final String VIDEO_DATE_PREFIX = "b43";
+    public static final String F_TUX_ICON_TINT = "LJIIZILJ";
+    public static final String F_TUX_ICON_CSL = "LJIIJJI";
+    public static final String F_VIDEO_POST_TIME = "LLJJIJIL";
+    public static final String F_COMMENT_DATE_MAIN = "LLLLII";
+    public static final String F_COMMENT_DATE_COMPACT = "LLLLIIL";
 
     private HookTargets() {
     }
