@@ -32,6 +32,18 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
         PlayReapply() {
         }
 
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
         protected void afterHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
             if (SpeedLock.locked && SpeedLock.on()) {
                 try {
@@ -48,6 +60,18 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
         Reapply() {
         }
 
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
         @Override
         public void run() {
             if (SpeedLock.locked && SpeedLock.on()) {
@@ -58,6 +82,18 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
 
     static final class SpeedSet extends XC_MethodHook<SpeedSet[][][]> {
         SpeedSet() {
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
         }
 
         protected void beforeHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
@@ -80,6 +116,18 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
 
     static final class Touch<T extends Touch<T>> extends XC_MethodHook<Touch<T>> {
         Touch() {
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
         }
 
         protected void beforeHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
@@ -128,6 +176,18 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
     }
 
     SpeedLock() {
+    }
+
+    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+    }
+
+    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+    }
+
+    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
     }
 
     static void apply(float f) {
@@ -187,7 +247,7 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
         }
     }
 
-    static boolean on() {
+    static boolean on() throws ClassNotFoundException {
         boolean zPrefEq = MadnessXEngine.prefEq("speed_lock", "1");
         return zPrefEq;
     }

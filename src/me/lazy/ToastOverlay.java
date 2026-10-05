@@ -15,6 +15,18 @@ final class ToastOverlay {
     ToastOverlay() {
     }
 
+    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+    }
+
+    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+    }
+
+    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+    }
+
     static void resolve(ClassLoader classLoader) {
         if (resolved) {
             return;

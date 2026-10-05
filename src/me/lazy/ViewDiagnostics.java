@@ -28,6 +28,18 @@ final class ViewDiagnostics<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map
             this.captured_main = handler;
         }
 
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
         @Override
         public void run() {
             long j = 0;
@@ -82,6 +94,18 @@ final class ViewDiagnostics<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map
             this.sent = j;
         }
 
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
+        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+        }
+
         @Override
         public void run() {
             ViewDiagnostics.ack = this.sent;
@@ -91,10 +115,34 @@ final class ViewDiagnostics<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map
     ViewDiagnostics() {
     }
 
+    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+    }
+
+    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+    }
+
+    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+    }
+
     static void install() {
         try {
             monitor();
             XposedBridge.hookAllMethods(ViewGroup.class, "dispatchDetachedFromWindow", new XC_MethodHook<Anon2[][][]>() {
+                public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+                    return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+                }
+
+                public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+                    return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+                }
+
+                public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+                    return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+                }
+
                 protected void afterHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
                     Integer num = (Integer) ViewDiagnostics.events.remove(methodHookParam);
                     if (num == null) {
@@ -122,6 +170,18 @@ final class ViewDiagnostics<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map
                 }
             });
             XC_MethodHook xC_MethodHook = new XC_MethodHook() {
+                public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+                    return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+                }
+
+                public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+                    return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+                }
+
+                public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+                    return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+                }
+
                 protected void afterHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
                     if (ViewDiagnostics.events.remove(methodHookParam) != null) {
                         ViewDiagnostics.log("MUTATE AFTER method=" + methodHookParam.method.getName() + " parent=" + ViewDiagnostics.view(methodHookParam.thisObject) + " error=" + methodHookParam.getThrowable());
@@ -154,6 +214,18 @@ final class ViewDiagnostics<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map
                 XposedBridge.hookAllMethods(ViewGroup.class, strArr[i], xC_MethodHook);
             }
             XposedBridge.hookAllMethods(Activity.class, "onDestroy", new XC_MethodHook<Anon4<T>>() {
+                public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
+                    return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+                }
+
+                public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
+                    return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+                }
+
+                public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
+                    return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
+                }
+
                 protected void beforeHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
                     ViewDiagnostics.log("ACTIVITY DESTROY " + methodHookParam.thisObject.getClass().getName() + "@" + Integer.toHexString(System.identityHashCode(methodHookParam.thisObject)));
                 }
