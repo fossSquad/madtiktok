@@ -16,21 +16,7 @@ import java.util.Map;
 import java.util.Set;
 
 final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
-    private static final ThreadLocal<NumberFormat> FORMAT = new CounterFormat(null);
-
-    static  class Anon1 {
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-    }
+    private static final ThreadLocal<NumberFormat> FORMAT = new CounterFormat();
 
     private static final class CompactCounter<Z> extends XC_MethodHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
         final Field category;
@@ -39,18 +25,6 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
         CompactCounter(Field field, Field field2) {
             this.notation = field;
             this.category = field2;
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
         }
 
         protected void beforeHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
@@ -82,22 +56,6 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
         private CounterFormat() {
         }
 
-         CounterFormat(Anon1 anonymousClass1) {
-            this();
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
         @Override
         public NumberFormat initialValue() {
             return NumberFormat.getIntegerInstance(Locale.US);
@@ -106,22 +64,6 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
 
     private static final class IntegralCounter<Z> extends XC_MethodHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
         private IntegralCounter() {
-        }
-
-         IntegralCounter(Anon1 anonymousClass1) {
-            this();
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
         }
 
         protected void beforeHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
@@ -134,24 +76,12 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
     ExactCounters() {
     }
 
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
     static void install(ClassLoader classLoader) {
         Field field = null;
         Object[] objArr = 0;
         Object[] objArr2 = 0;
         try {
-            Class clsFindClass = XposedHelpers.findClass("X.178I", classLoader);
+            Class clsFindClass = XposedHelpers.findClass("X.16m6", classLoader);
             ArrayList arrayList = new ArrayList();
             for (Method method : clsFindClass.getDeclaredMethods()) {
                 if (isLongCounter(method)) {
@@ -163,11 +93,11 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
             }
             Iterator it = arrayList.iterator();
             while (it.hasNext()) {
-                XposedBridge.hookMethod((Method) it.next(), new IntegralCounter(objArr2 == true ? 1 : 0));
+                XposedBridge.hookMethod((Method) it.next(), new IntegralCounter());
             }
             MadnessXEngine.MDbg("MadnessXEngine: exact legacy counters " + clsFindClass.getName() + " x" + arrayList.size());
             try {
-                Class clsFindClass2 = XposedHelpers.findClass("X.0fYf", classLoader);
+                Class clsFindClass2 = XposedHelpers.findClass("X.0Hq1", classLoader);
                 Method method2 = null;
                 for (Method method3 : clsFindClass2.getDeclaredMethods()) {
                     if (isLongCounter(method3)) {
@@ -180,12 +110,12 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
                 if (method2 == null) {
                     throw new IllegalStateException("native feed counter contract");
                 }
-                XposedBridge.hookMethod(method2, new IntegralCounter(objArr == true ? 1 : 0));
+                XposedBridge.hookMethod(method2, new IntegralCounter());
                 MadnessXEngine.MDbg("MadnessXEngine: exact feed counter " + clsFindClass2.getName() + "." + method2.getName());
                 try {
-                    Class clsFindClass3 = XposedHelpers.findClass("X.17GB", classLoader);
-                    Class<?> clsFindClass4 = XposedHelpers.findClass("X.17CR", classLoader);
-                    Class<?> clsFindClass5 = XposedHelpers.findClass("X.17G7", classLoader);
+                    Class clsFindClass3 = XposedHelpers.findClass("X.16mP", classLoader);
+                    Class<?> clsFindClass4 = XposedHelpers.findClass("X.16mN", classLoader);
+                    Class<?> clsFindClass5 = XposedHelpers.findClass("X.16mX", classLoader);
                     if (!clsFindClass5.isEnum()) {
                         throw new IllegalStateException("number notation enum");
                     }

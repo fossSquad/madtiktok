@@ -32,18 +32,6 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
         PlayReapply() {
         }
 
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
         protected void afterHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
             if (SpeedLock.locked && SpeedLock.on()) {
                 try {
@@ -60,18 +48,6 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
         Reapply() {
         }
 
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
         @Override
         public void run() {
             if (SpeedLock.locked && SpeedLock.on()) {
@@ -82,18 +58,6 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
 
     static final class SpeedSet extends XC_MethodHook<SpeedSet[][][]> {
         SpeedSet() {
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
         }
 
         protected void beforeHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
@@ -116,18 +80,6 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
 
     static final class Touch<T extends Touch<T>> extends XC_MethodHook<Touch<T>> {
         Touch() {
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-        }
-
-        public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-            return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
         }
 
         protected void beforeHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
@@ -178,18 +130,6 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
     SpeedLock() {
     }
 
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
     static void apply(float f) {
         try {
             Object objProxy = proxy();
@@ -207,9 +147,9 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
 
     static void install(ClassLoader classLoader, Class<?> cls) {
         try {
-            Class<?> clsFind = HookUtils.find(classLoader, "X.0qWW");
+            Class<?> clsFind = HookUtils.find(classLoader, "X.0pon");
             if (clsFind == null) {
-                MadnessXEngine.MDbg("MadnessXEngine: speed lock: no player proxy X.0qWW");
+                MadnessXEngine.MDbg("MadnessXEngine: speed lock: no player proxy X.0pon");
                 return;
             }
             for (Method method : clsFind.getDeclaredMethods()) {

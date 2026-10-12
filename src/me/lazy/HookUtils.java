@@ -9,18 +9,6 @@ public final class HookUtils {
     private HookUtils() {
     }
 
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
     public static int all(Class<?> cls, String str, XC_MethodHook xC_MethodHook) {
         int size = 0;
         try {

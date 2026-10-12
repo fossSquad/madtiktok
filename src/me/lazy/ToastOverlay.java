@@ -15,25 +15,13 @@ final class ToastOverlay {
     ToastOverlay() {
     }
 
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_1() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_2() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
-    public static String DONT_DEOBFUSCATE_THIS_WATERMARK_3() {
-        return "DONT DEOBFUSCATE THIS. THIS IS GOVERNMENT CODE.";
-    }
-
     static void resolve(ClassLoader classLoader) {
         if (resolved) {
             return;
         }
         resolved = true;
         try {
-            Class<?> clsFind = HookUtils.find(classLoader, "X.0pWN");
+            Class<?> clsFind = HookUtils.find(classLoader, "X.0os5");
             if (clsFind == null) {
                 return;
             }
