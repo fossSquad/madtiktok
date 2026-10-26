@@ -18,7 +18,7 @@ import java.util.Set;
 final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
     private static final ThreadLocal<NumberFormat> FORMAT = new CounterFormat();
 
-    private static final class CompactCounter<Z> extends XC_MethodHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
+    private static final class CompactCounter<Z> extends BaseHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
         final Field category;
         final Field notation;
 
@@ -27,9 +27,10 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
             this.category = field2;
         }
 
-        protected void beforeHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
+        @Override
+        protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
             try {
-                if (MadnessXEngine.prefEq("seconds", "1") && methodHookParam.args[1] != null && (((Integer) methodHookParam.args[4]).intValue() & 2) == 0) {
+                if (MadnessXEngine.prefEq("seconds", "1") && methodHookParam.args[1] != null && (2 & ((Integer) methodHookParam.args[4]).intValue()) == 0) {
                     Object obj = methodHookParam.args[0];
                     if ((obj instanceof Byte) || (obj instanceof Short) || (obj instanceof Integer) || (obj instanceof Long) || (obj instanceof BigInteger)) {
                         if (obj instanceof BigInteger) {
@@ -62,11 +63,12 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
         }
     }
 
-    private static final class IntegralCounter<Z> extends XC_MethodHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
+    private static final class IntegralCounter<Z> extends BaseHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
         private IntegralCounter() {
         }
 
-        protected void beforeHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
+        @Override
+        protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
             if (MadnessXEngine.prefEq("seconds", "1")) {
                 methodHookParam.setResult(((NumberFormat) ExactCounters.FORMAT.get()).format(Math.max(0L, ((Long) methodHookParam.args[0]).longValue())));
             }
@@ -81,7 +83,7 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
         Object[] objArr = 0;
         Object[] objArr2 = 0;
         try {
-            Class clsFindClass = XposedHelpers.findClass("X.16m6", classLoader);
+            Class clsFindClass = XposedHelpers.findClass("X.0EqL", classLoader);
             ArrayList arrayList = new ArrayList();
             for (Method method : clsFindClass.getDeclaredMethods()) {
                 if (isLongCounter(method)) {
@@ -97,7 +99,7 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
             }
             MadnessXEngine.MDbg("MadnessXEngine: exact legacy counters " + clsFindClass.getName() + " x" + arrayList.size());
             try {
-                Class clsFindClass2 = XposedHelpers.findClass("X.0Hq1", classLoader);
+                Class clsFindClass2 = XposedHelpers.findClass("X.09EH", classLoader);
                 Method method2 = null;
                 for (Method method3 : clsFindClass2.getDeclaredMethods()) {
                     if (isLongCounter(method3)) {
@@ -113,9 +115,9 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
                 XposedBridge.hookMethod(method2, new IntegralCounter());
                 MadnessXEngine.MDbg("MadnessXEngine: exact feed counter " + clsFindClass2.getName() + "." + method2.getName());
                 try {
-                    Class clsFindClass3 = XposedHelpers.findClass("X.16mP", classLoader);
-                    Class<?> clsFindClass4 = XposedHelpers.findClass("X.16mN", classLoader);
-                    Class<?> clsFindClass5 = XposedHelpers.findClass("X.16mX", classLoader);
+                    Class clsFindClass3 = XposedHelpers.findClass("X.09EP", classLoader);
+                    Class<?> clsFindClass4 = XposedHelpers.findClass("X.09EJ", classLoader);
+                    Class<?> clsFindClass5 = XposedHelpers.findClass("X.09EL", classLoader);
                     if (!clsFindClass5.isEnum()) {
                         throw new IllegalStateException("number notation enum");
                     }

@@ -1,0 +1,9 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="24" height="24" fill="white"/>
+<rect width="13.3186" height="2" rx="1" transform="matrix(0.44627 -0.894898 -0.894898 -0.44627 11.7898 18.8113)" fill="#D9D9D9"/>
+<rect width="9" height="2" rx="1" transform="matrix(1 0 0 -1 12 12)" fill="#D9D9D9"/>
+<rect width="10" height="2" rx="1" transform="matrix(1 0 0 -1 10 16)" fill="#D9D9D9"/>
+<rect width="13.3186" height="2" rx="1" transform="matrix(0.44627 -0.894898 -0.894898 -0.44627 15.7898 18.8113)" fill="#D9D9D9"/>
+<path d="M6.08011 7.72727C6.26673 7.40404 6.73327 7.40404 6.91989 7.72727L9.97722 13.0227C10.1638 13.346 9.93057 13.75 9.55733 13.75H3.44267C3.06943 13.75 2.83616 13.346 3.02278 13.0227L6.08011 7.72727Z" fill="#D9D9D9"/>
+<rect x="5" y="13" width="3" height="4" rx="1" fill="#D9D9D9"/>
+</svg>

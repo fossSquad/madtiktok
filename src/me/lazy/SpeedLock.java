@@ -28,11 +28,12 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
     static volatile float lockSpeed = 2.0f;
     static volatile float fastSpeed = 2.0f;
 
-    static final class PlayReapply<A, B extends A & Comparable<B>> extends XC_MethodHook {
+    static final class PlayReapply<A, B extends A & Comparable<B>> extends BaseHook {
         PlayReapply() {
         }
 
-        protected void afterHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
+        @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
             if (SpeedLock.locked && SpeedLock.on()) {
                 try {
                     Handler handler = new Handler(Looper.getMainLooper());
@@ -56,11 +57,12 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
         }
     }
 
-    static final class SpeedSet extends XC_MethodHook<SpeedSet[][][]> {
+    static final class SpeedSet extends BaseHook<SpeedSet[][][]> {
         SpeedSet() {
         }
 
-        protected void beforeHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
+        @Override
+        protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
             try {
                 SpeedLock.proxy = methodHookParam.thisObject;
                 if (!SpeedLock.internal && methodHookParam.args != null && (methodHookParam.args[0] instanceof Float)) {
@@ -78,15 +80,16 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
         }
     }
 
-    static final class Touch<T extends Touch<T>> extends XC_MethodHook<Touch<T>> {
+    static final class Touch<T extends Touch<T>> extends BaseHook<Touch<T>> {
         Touch() {
         }
 
-        protected void beforeHookedMethod(XC_MethodHook.MethodHookParam methodHookParam) {
-            boolean z = false;
+        @Override
+        protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
             try {
                 MotionEvent motionEvent = (MotionEvent) methodHookParam.args[0];
                 int actionMasked = motionEvent.getActionMasked();
+                boolean z = true;
                 if (actionMasked == 0) {
                     SpeedLock.downX = motionEvent.getRawX();
                     SpeedLock.downY = motionEvent.getRawY();
@@ -95,18 +98,24 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
                     int width = ((Activity) methodHookParam.thisObject).getWindow().getDecorView().getWidth();
                     if (width > 0) {
                         float f = width;
-                        if (SpeedLock.downX < 0.3f * f || SpeedLock.downX > f * 0.7f) {
-                            z = true;
+                        if (SpeedLock.downX >= 0.3f * f && SpeedLock.downX <= f * 0.7f) {
+                            z = false;
                         }
+                    } else {
+                        z = false;
                     }
                     SpeedLock.edgeDown = z;
                     return;
                 }
                 if (actionMasked == 2 && !SpeedLock.toggled && SpeedLock.edgeDown && SpeedLock.fastAt > SpeedLock.downAt && motionEvent.getPointerCount() == 1) {
                     Activity activity = (Activity) methodHookParam.thisObject;
-                    if (motionEvent.getRawY() - SpeedLock.downY >= activity.getResources().getDisplayMetrics().density * 70.0f && SpeedLock.on()) {
+                    float f2 = activity.getResources().getDisplayMetrics().density;
+                    float rawY = motionEvent.getRawY() - SpeedLock.downY;
+                    boolean z2 = !SpeedLock.locked && rawY >= 120.0f * f2;
+                    boolean z3 = SpeedLock.locked && rawY <= f2 * (-90.0f);
+                    if ((z2 || z3) && SpeedLock.on()) {
                         SpeedLock.toggled = true;
-                        SpeedLock.locked = !SpeedLock.locked ? 1 : 0;
+                        SpeedLock.locked = z2;
                         if (SpeedLock.locked) {
                             float fPrefSpeed = SpeedLock.prefSpeed();
                             if (fPrefSpeed <= 0.0f) {
@@ -147,9 +156,9 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
 
     static void install(ClassLoader classLoader, Class<?> cls) {
         try {
-            Class<?> clsFind = HookUtils.find(classLoader, "X.0pon");
+            Class<?> clsFind = HookUtils.find(classLoader, "X.00Un");
             if (clsFind == null) {
-                MadnessXEngine.MDbg("MadnessXEngine: speed lock: no player proxy X.0pon");
+                MadnessXEngine.MDbg("MadnessXEngine: speed lock: no player proxy X.00Un");
                 return;
             }
             for (Method method : clsFind.getDeclaredMethods()) {
@@ -187,7 +196,7 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
         }
     }
 
-    static boolean on() throws ClassNotFoundException {
+    static boolean on() {
         boolean zPrefEq = MadnessXEngine.prefEq("speed_lock", "1");
         return zPrefEq;
     }
