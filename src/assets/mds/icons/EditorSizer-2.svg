@@ -1,0 +1,9 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="24" height="24" fill="white"/>
+<rect x="5" y="5" width="14" height="14" rx="2" fill="#D9D9D9"/>
+<path d="M5 16H19V17C19 18.1046 18.1046 19 17 19H7C5.89543 19 5 18.1046 5 17V16Z" fill="#767676"/>
+<path d="M5 8H19V7C19 5.89543 18.1046 5 17 5H7C5.89543 5 5 5.89543 5 7V8Z" fill="#767676"/>
+<rect width="0.931874" height="5.74885" rx="0.465937" transform="matrix(-0.999992 -0.00391209 -0.00391209 0.999992 12.2877 9.00365)" fill="#767676"/>
+<rect x="14.6044" y="12.9271" width="3.91219" height="0.880835" rx="0.440417" transform="rotate(135.269 14.6044 12.9271)" fill="#767676"/>
+<rect width="3.91219" height="0.880835" rx="0.440417" transform="matrix(0.703777 0.710421 0.710421 -0.703777 9.01306 12.9008)" fill="#767676"/>
+</svg>

@@ -39,6 +39,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.ColorMatrixColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -81,8 +82,8 @@ import android.text.Layout;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ImageSpan;
+import android.text.style.ReplacementSpan;
 import android.util.Base64;
-import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
@@ -91,6 +92,7 @@ import android.view.Surface;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.ViewParent;
 import android.view.ViewPropertyAnimator;
 import android.view.ViewTreeObserver;
@@ -135,9 +137,12 @@ import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
+import java.net.CookieHandler;
+import java.net.CookieManager;
 import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.URI;
 import java.net.URL;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
@@ -162,6 +167,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -185,8 +191,12 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MadnessXEngine implements IXposedHookLoadPackage {
+    static volatile Object APP = null;
     static final long BATCH_COOLDOWN_MS = 300000;
     static final int BIO_CENTER_TAG = 2114587415;
+    static volatile boolean BLK_RETRY = false;
+    static final int COUNTRY_ANCHOR = 2131561156;
+    static final int COUNTRY_PILL = 2131561155;
     static volatile Field CSL_COLORS = null;
     static volatile Field CSL_STATES = null;
     static final boolean DEBUG = false;
@@ -196,19 +206,32 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static final int DISLIKE_WAIT_TAG = 2118976089;
     static volatile Field FIL_ADS = null;
     static volatile Field FIL_ITEMS = null;
+    static final int GLASS_FILL_ATTR = 2131099938;
     static final int ORIG_MIN_SDK = 23;
+    static final int PHOTO_TAG_ICON = 2131378758;
+    static final int PHOTO_TAG_LAYOUT = 2131565268;
+    static final int PHOTO_TAG_ROOT = 2131385534;
+    static final int PHOTO_TAG_TEXT = 2131399334;
     static final int PROFILE_APPLY_TAG = 2131561127;
     static final int PROFILE_GRAVITY_TAG = 2131561125;
     static final int PROFILE_HEADER_TAG = 2131561124;
     static final int PROFILE_PART_TAG = 2131561126;
+    static volatile SharedPreferences TTMOD;
+    static volatile Class<?> USER_CLASS;
+    static volatile Class<?> USER_STORE;
     static Typeface _customTf;
     static boolean _customTried;
+    static volatile HashMap<String, String> abOver;
+    static volatile String abOverRaw;
+    static volatile long abReadAt;
     static volatile Object acctSvc;
     static int adLog;
     static int adOvLog;
     static int asrLog;
     static volatile Drawable.ConstantState barCapsuleProto;
     static int barLog;
+    static volatile long blkToastAt;
+    static volatile String blkToastUid;
     static boolean blockLive;
     static boolean blockOnline;
     static boolean blockProfile;
@@ -229,6 +252,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static volatile long[] cdnPingCache;
     static int cfItemLog;
     static int cfLog;
+    static int countryPillLog;
     static int cueLog;
     static volatile String curNick;
     static volatile String curSecUid;
@@ -271,9 +295,12 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static volatile WeakReference<Object> readAllowBody;
     static volatile Object readStore;
     static volatile Method readStoreGet;
+    static int recallTypeLog;
     static volatile boolean ringCanvasHooked;
+    static volatile long roundPctAt;
     static Method sessionOf;
     static volatile List<SbComp> sidebarModel;
+    static int squareLog;
     static volatile long stkMoreAt;
     static volatile boolean stkPagesDone;
     static volatile long stkRefreshAt;
@@ -286,8 +313,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static long topAuthorAt;
     static Object topAuthorAweme;
     static WeakReference<View> topAuthorStrip;
+    static volatile WeakReference<View> topStripRef;
     static volatile int xLogN;
-    static final String ADMIN_UID = "1234";
     static final String ALARM_ACTION = "me.lazy.STREAK_FIRE";
     static final String MC_LOCKED = "🔒 MadCrypt";
     static final String COMMENT_CLASS = "com.ss.android.ugc.aweme.comment.model.Comment";
@@ -314,9 +341,12 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static final String MEDIA_DIR = "Mad TikTok";
     static final String MOD_LABEL = "Mad TikTok";
     static final String ORIG_LABEL = "TikTok";
+    static final String REPOST_BAR = "X.0AmY";
+    static final String ROUNDING_PARAMS = "X.09YY";
+    static final String AB_MANAGER = "X.00MV";
+    static final String DIGG_LAYOUT = "X.05gC";
     static final String[] PKGS = {"com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.ss.android.ugc.aweme"};
     static final String[] VIDEO_CLASSES = {"com.ss.android.ugc.aweme.feed.model.Video", "com.bytedance.ies.ugc.aweme.rich.model.feed.model.Video"};
-    static volatile long lastAdminHit = 0;
     public static final ConcurrentHashMap<String, String[]> STREAKS = new ConcurrentHashMap<>();
     public static final ConcurrentHashMap<String, String[]> USERS = new ConcurrentHashMap<>();
     static volatile int userDump = 0;
@@ -430,9 +460,6 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static final Set<Class<?>> searchGenHooked = Collections.synchronizedSet(new HashSet());
     static volatile int wmLog = 0;
     static volatile int wmpLog = 0;
-    static final HashSet<String> vlogged = new HashSet<>();
-    static volatile int ljiLog = 0;
-    static volatile boolean vtypeLogged = false;
     static volatile boolean toastShowLogged = false;
     static volatile boolean liveLogged = false;
     static volatile boolean wmLogged = false;
@@ -472,6 +499,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static volatile int likeCountId = -1;
     static final String[] CF_STATS = {"likes", "comments", "views", "shares"};
     static final String[] CF_GETTERS = {"getDiggCount", "getCommentCount", "getPlayCount", "getShareCount"};
+    static final Lru FEED_DONE = new Lru();
     static final WeakHashMap<Object, AvatarCountry> avatarCountries = new WeakHashMap<>();
     static final ConcurrentHashMap<String, long[]> outlierPlays = new ConcurrentHashMap<>();
     static final Set<String> outlierLoading = Collections.newSetFromMap(new ConcurrentHashMap());
@@ -479,8 +507,11 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static final WeakHashMap<Object, NativeAuthorDateKeep> nativeAuthorDates = new WeakHashMap<>();
     static final ThreadLocal<int[]> repostTimeScope = new ThreadLocal<>();
     static final String[] REPOST_TIME_CELLS = {"com.ss.android.ugc.aweme.upvote.detail.panel.UpvotePanelListCell", "com.ss.android.ugc.aweme.upvote.detail.panel.CommentRepostPanelCell", "com.ss.android.ugc.aweme.upvote.detail.replypanel.list.BaseRepostCell", "com.ss.android.ugc.aweme.upvote.detail.reposttab.RepostListCell"};
+    static final Set<String> BLK_UIDS = Collections.newSetFromMap(new ConcurrentHashMap());
+    static final String[] BLK_LIST_PATHS = {"user/follower/list", "user/following/list"};
     static final WeakHashMap<Object, int[]> roundState = new WeakHashMap<>();
     static final ThreadLocal<Boolean> roundSelf = new ThreadLocal<>();
+    static volatile int roundPctCache = -1;
     static final Map<Object, Boolean> ovalDrawables = Collections.synchronizedMap(new WeakHashMap());
     static final ThreadLocal<Boolean> ovalSelf = new ThreadLocal<>();
     static final String[] BAR_BG_GETTERS = {"getWhiteBarCapsuleBG", "getGreyBarCapsuleBG", "getGreyBarDefaultBG", "getRepostDrawable", "getRepostDraw"};
@@ -488,8 +519,16 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static final ThreadLocal<Boolean> barBgBypass = new ThreadLocal<>();
     static final ThreadLocal<Boolean> bubbleOurs = new ThreadLocal<>();
     static final ThreadLocal<int[]> ringDrawing = new ThreadLocal<>();
+    static final AvatarOutline AVATAR_OUTLINE = new AvatarOutline();
+    static final String[][] AB_FORCED = {new String[]{"fyp_auto_scroll", "1"}, new String[]{"dm_voice_call_private_chat", "1"}, new String[]{"audio_comment_publish", "1"}, new String[]{"comment_audio_publish_entry_forbidden", "0"}, new String[]{"social_avatar_ai_moji_compatibility", "1"}, new String[]{"feed_support_3x_speed", "1"}, new String[]{"studio_publish_hashtag_max_limit", "100"}, new String[]{"studio_publish_limit_hashtag_switch", "0"}, new String[]{"choose_flash_color", "1"}, new String[]{"front_flash_color", "1"}, new String[]{"add_photo_to_comment", "1"}, new String[]{"enable_comment_2_text_image_v2_fill_image_text_in_desc", "1"}, new String[]{"tt_comment_emoji_bar_multi_emoji", "1"}, new String[]{"tt_comment_adjust_emoji_bar", "1"}};
+    static final String[] AB_WATCH = {"hashtag_max_limit", "limit_hashtag_switch", "flash_color", "add_photo_to_comment", "comment_2_text_image", "emoji_bar_multi", "adjust_emoji_bar"};
+    static final Set<String> AB_WATCH_LOG = Collections.newSetFromMap(new ConcurrentHashMap());
+    static final ConcurrentHashMap<String, String> AB_SEEN = new ConcurrentHashMap<>();
+    static final Set<String> AB_LOGGED = Collections.newSetFromMap(new ConcurrentHashMap());
     static final ConcurrentHashMap<String, Long> sentSeen = new ConcurrentHashMap<>();
     static final Runnable SLOT_SWEEP = new SlotSweep();
+    static final Map<Object, Boolean> USER_GRABBED = Collections.synchronizedMap(new WeakHashMap());
+    static final ExecutorService USER_POOL = Executors.newSingleThreadExecutor();
     static volatile int eyeRes = 0;
     static volatile boolean sonicCapInstalled = false;
     static volatile boolean netProbeInstalled = false;
@@ -498,184 +537,247 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static volatile boolean keyScanned = false;
     static volatile boolean fridaLoaded = false;
 
-    class Anon12<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> implements Runnable {
+    class Anon14<T extends Anon14<T>> extends Object<Anon14<T>> implements Runnable {
         final  byte[] captured_needle;
 
-        Anon12(byte[] bArr) {
+        Anon14(byte[] bArr) {
             this.captured_needle = bArr;
         }
 
         @Override
         public void run() {
             RandomAccessFile randomAccessFile;
-            RandomAccessFile randomAccessFile2;
-            char c = 0;
+            long j;
+            int i;
+            this = this;
+            int i2 = 0;
             BufferedReader bufferedReader = null;
             try {
                 Thread.sleep(3000L);
                 BufferedReader bufferedReader2 = new BufferedReader(new FileReader("/proc/self/maps"));
                 try {
-                    try {
-                        RandomAccessFile randomAccessFile3 = new RandomAccessFile("/proc/self/mem", "r");
-                        long j = 0;
-                        int i = 0;
+                    randomAccessFile = new RandomAccessFile("/proc/self/mem", "r");
+                    long j2 = 0;
+                    long j3 = 0;
+                    int i3 = 0;
+                    while (true) {
                         try {
-                            while (true) {
-                                try {
-                                    String line = bufferedReader2.readLine();
-                                    if (line == null) {
+                            String line = bufferedReader2.readLine();
+                            if (line == null) {
+                                break;
+                            }
+                            String[] strArrSplit = line.trim().split("\\s+");
+                            if (strArrSplit.length >= 2 && strArrSplit[1].length() >= 1 && strArrSplit[1].charAt(i2) == 'r') {
+                                String[] strArrSplit2 = strArrSplit[i2].split("-");
+                                String str = strArrSplit2[i2];
+                                long jM = Backports.parseUnsignedLong(str, 0, str.length(), 16);
+                                String str2 = strArrSplit2[1];
+                                long jM2 = Backports.parseUnsignedLong(str2, 0, str2.length(), 16) - jM;
+                                if (jM2 > j2 && jM2 <= 209715200) {
+                                    if (j3 > 1572864000) {
                                         break;
                                     }
-                                    String[] strArrSplit = line.trim().split("\\s+");
-                                    if (strArrSplit.length < 2 || strArrSplit[1].length() < 1 || strArrSplit[1].charAt(0) != 'r') {
-                                        randomAccessFile2 = randomAccessFile3;
-                                    } else {
-                                        String[] strArrSplit2 = strArrSplit[c].split("-");
-                                        String str = strArrSplit2[c];
-                                        long jM = Backports.parseUnsignedLong(str, 0, str.length(), 16);
-                                        String str2 = strArrSplit2[1];
-                                        long jM2 = Backports.parseUnsignedLong(str2, 0, str2.length(), 16) - jM;
-                                        if (jM2 > 0 && jM2 <= 209715200) {
-                                            if (j > 1572864000) {
-                                                break;
+                                    int i4 = (int) jM2;
+                                    try {
+                                        byte[] bArr = new byte[i4];
+                                        randomAccessFile.seek(jM);
+                                        randomAccessFile.readFully(bArr);
+                                        long j4 = j3 + jM2;
+                                        int iIndexOf = MadnessXEngine.indexOf(bArr, this.captured_needle);
+                                        if (iIndexOf >= 0) {
+                                            i3++;
+                                            StringBuilder sb = new StringBuilder();
+                                            int length = this.captured_needle.length + iIndexOf;
+                                            int i5 = 0;
+                                            while (i5 < 16 && (i = length + i5) < i4) {
+                                                sb.append(String.format("%02x", Integer.valueOf(bArr[i] & 255)));
+                                                i5++;
+                                                i4 = i4;
+                                                j4 = j4;
                                             }
-                                            int i2 = (int) jM2;
-                                            try {
-                                                byte[] bArr = new byte[i2];
-                                                randomAccessFile3.seek(jM);
-                                                randomAccessFile3.readFully(bArr);
-                                                j += jM2;
-                                                int iIndexOf = MadnessXEngine.indexOf(bArr, this.captured_needle);
-                                                if (iIndexOf >= 0) {
-                                                    i++;
-                                                    StringBuilder sb = new StringBuilder();
-                                                    int length = this.captured_needle.length + iIndexOf;
-                                                    int i3 = 0;
-                                                    for (int i4 = 16; i3 < i4; i4 = 16) {
-                                                        int i5 = length + i3;
-                                                        if (i5 >= i2) {
-                                                            break;
-                                                        }
-                                                        int i6 = i2;
-                                                        int i7 = length;
-                                                        Object[] objArr = new Object[1];
-                                                        randomAccessFile = randomAccessFile3;
-                                                        try {
-                                                            objArr[0] = Integer.valueOf(bArr[i5] & 255);
-                                                            sb.append(String.format("%02x", objArr));
-                                                            i3++;
-                                                            randomAccessFile3 = randomAccessFile;
-                                                            length = i7;
-                                                            i2 = i6;
-                                                        } catch (Throwable th) {
-                                                            th = th;
-                                                        }
-                                                    }
-                                                    randomAccessFile2 = randomAccessFile3;
-                                                    MadnessXEngine.SonicLog("KEY-MATCH armxe key @ 0x" + Long.toHexString(jM + ((long) iIndexOf)) + " region=" + (strArrSplit.length > 5 ? strArrSplit[5] : "anon") + " next16=" + ((Object) sb));
-                                                } else {
-                                                    randomAccessFile2 = randomAccessFile3;
-                                                }
-                                            } catch (Throwable th2) {
-                                            }
-                                            th = th;
-                                            bufferedReader = bufferedReader2;
-                                            try {
-                                                MadnessXEngine.SonicLog("key scan failed: " + th);
-                                                if (randomAccessFile == null) {
-                                                    return;
-                                                }
-                                            } finally {
-                                                if (bufferedReader != null) {
-                                                    try {
-                                                        bufferedReader.close();
-                                                    } catch (Throwable th3) {
-                                                    }
-                                                }
-                                                if (randomAccessFile != null) {
-                                                    try {
-                                                        randomAccessFile.close();
-                                                    } catch (Throwable th4) {
-                                                    }
-                                                }
-                                            }
+                                            j = j4;
+                                            MadnessXEngine.SonicLog("KEY-MATCH armxe key @ 0x" + Long.toHexString(jM + ((long) iIndexOf)) + " region=" + (strArrSplit.length > 5 ? strArrSplit[5] : "anon") + " next16=" + ((Object) sb));
+                                        } else {
+                                            j = j4;
                                         }
-                                        randomAccessFile2 = randomAccessFile3;
+                                        j3 = j;
+                                    } catch (Throwable th) {
                                     }
-                                    randomAccessFile3 = randomAccessFile2;
-                                    c = 0;
-                                } catch (Throwable th5) {
-                                    th = th5;
-                                    randomAccessFile = randomAccessFile3;
                                 }
                             }
-                            bufferedReader2.close();
-                        } catch (Throwable th6) {
+                            i2 = 0;
+                            j2 = 0;
+                        } catch (Throwable th2) {
+                            th = th2;
+                            bufferedReader = bufferedReader2;
+                            try {
+                                MadnessXEngine.SonicLog("key scan failed: " + th);
+                                if (randomAccessFile == null) {
+                                    return;
+                                }
+                            } finally {
+                                if (bufferedReader != null) {
+                                    try {
+                                        bufferedReader.close();
+                                    } catch (Throwable th3) {
+                                    }
+                                }
+                                if (randomAccessFile != null) {
+                                    try {
+                                        randomAccessFile.close();
+                                    } catch (Throwable th4) {
+                                    }
+                                }
+                            }
                         }
-                        randomAccessFile = randomAccessFile3;
-                        MadnessXEngine.SonicLog("key scan done: hits=" + i + " scanned=" + ((j / 1024) / 1024) + "MB");
-                    } catch (Throwable th7) {
-                        th = th7;
-                        randomAccessFile = null;
                     }
-                } catch (Throwable th8) {
+                    MadnessXEngine.SonicLog("key scan done: hits=" + i3 + " scanned=" + ((j3 / 1024) / 1024) + "MB");
+                    try {
+                        bufferedReader2.close();
+                    } catch (Throwable th5) {
+                    }
+                } catch (Throwable th6) {
+                    th = th6;
+                    randomAccessFile = null;
                 }
-            } catch (Throwable th9) {
-                th = th9;
+            } catch (Throwable th7) {
+                th = th7;
                 randomAccessFile = null;
             }
         }
     }
 
-    class Anon8<T extends Anon8<T>> extends Object<Anon8<T>> implements Runnable {
-        Anon8() {
+    class Anon6<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> implements InvocationHandler {
+        final  ClassLoader captured_cl;
+        final  CountDownLatch captured_done;
+        final  String[] captured_out;
+
+        Anon6(String[] strArr, CountDownLatch countDownLatch, ClassLoader classLoader) {
+            this.captured_out = strArr;
+            this.captured_done = countDownLatch;
+            this.captured_cl = classLoader;
         }
 
         @Override
-        public void run() {
+        public Object invoke(Object obj, Method method, Object[] objArr) {
             String str;
-            long jBegin = TraceLoad.begin();
-            try {
-                if (MadnessXEngine.appCtx() == null) {
-                    MadnessXEngine.schedulerStarted = false;
-                    MadnessXEngine.schedulerBootstrap();
-                    str = "MadnessXEngine.AnchorAlarm.run";
-                } else {
-                    if (MadnessXEngine.autoEnabled()) {
-                        try {
-                            MadnessXEngine.loadStreaks();
-                            MadnessXEngine.loadUsers();
-                            MadnessXEngine.loadConvMeta();
-                        } catch (Throwable th) {
-                            TraceLoad.error("MadnessXEngine:477", th);
-                        }
-                        try {
-                            MadnessXEngine.scheduleAlarm();
-                            MadnessXEngine.watchStreakPrefs();
-                        } catch (Throwable th2) {
-                            TraceLoad.error("MadnessXEngine:478", th2);
-                        }
-                        try {
-                            new Handler(Looper.getMainLooper()).postDelayed(new CatchUp(), 25000L);
-                        } catch (Throwable th3) {
-                            TraceLoad.error("MadnessXEngine:479", th3);
-                        }
-                        try {
-                            MadnessXEngine.startAutoTick();
-                        } catch (Throwable th4) {
-                            TraceLoad.error("MadnessXEngine:480", th4);
-                        }
-                        MadnessXEngine.SLog("scheduler bootstrapped (auto on)");
-                        TraceLoad.end("MadnessXEngine.AnchorAlarm.run", jBegin);
-                        return;
-                    }
-                    MadnessXEngine.schedulerStarted = false;
-                    str = "MadnessXEngine.AnchorAlarm.run";
+            if (!"invoke".equals(method.getName())) {
+                if (method.getName().equals("hashCode")) {
+                    return Integer.valueOf(System.identityHashCode(obj));
                 }
-                TraceLoad.end(str, jBegin);
-            } catch (Throwable th5) {
-                TraceLoad.end("MadnessXEngine.AnchorAlarm.run", jBegin);
-                throw th5;
+                if (method.getName().equals("equals")) {
+                    return Boolean.valueOf(objArr != null && objArr[0] == obj);
+                }
+                return "UnlikeCb";
+            }
+            StringBuilder sb = new StringBuilder();
+            String str2 = null;
+            if (objArr != null) {
+                int length = objArr.length;
+                String strValueOf = null;
+                for (int i = 0; i < length; i++) {
+                    Object obj2 = objArr[i];
+                    sb.append(obj2 == null ? "null" : obj2.getClass().getSimpleName() + ":" + obj2).append(" | ");
+                    if (obj2 instanceof Throwable) {
+                        strValueOf = String.valueOf(obj2);
+                    } else if (obj2 != null) {
+                        try {
+                            int intField = XposedHelpers.getIntField(obj2, "status_code");
+                            if (intField != 0) {
+                                try {
+                                    str = (String) XposedHelpers.getObjectField(obj2, "status_msg");
+                                } catch (Throwable th) {
+                                    str = null;
+                                }
+                                strValueOf = "status " + intField + (str != null ? " " + str : "");
+                            }
+                        } catch (Throwable th2) {
+                        }
+                    }
+                }
+                str2 = strValueOf;
+            }
+            MadnessXEngine.MDbg("MadnessXEngine: LIKES native cb n=" + (objArr == null ? 0 : objArr.length) + " " + ((Object) sb));
+            this.captured_out[0] = str2;
+            this.captured_done.countDown();
+            return MadnessXEngine.kotlinUnit(this.captured_cl);
+        }
+    }
+
+    static final class AbConfig extends BaseHook<? extends AbConfig> {
+        AbConfig() {
+        }
+
+        @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            if (methodHookParam.hasThrowable() || !"tt_upvote_long_press_experiment".equals(methodHookParam.args[2])) {
+                return;
+            }
+            try {
+                Object result = methodHookParam.getResult();
+                if (result == null) {
+                    result = methodHookParam.args[1];
+                }
+                if (result == null) {
+                    return;
+                }
+                Field declaredField = result.getClass().getDeclaredField("enableLongPress");
+                declaredField.setAccessible(true);
+                declaredField.setBoolean(result, true);
+                if (XposedHelpers.getIntField(result, "vibrationCountAndroid") <= 0) {
+                    XposedHelpers.setIntField(result, "vibrationCountAndroid", 1);
+                }
+                methodHookParam.setResult(result);
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:AbConfig", th);
+            }
+        }
+    }
+
+    static final class AbFlag<T extends AbFlag<T>> extends BaseHook<AbFlag<T>> {
+        AbFlag() {
+        }
+
+        @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            String str;
+            String str2;
+            Object objValueOf;
+            if (methodHookParam.hasThrowable() || methodHookParam.args == null) {
+                return;
+            }
+            Object[] objArr = methodHookParam.args;
+            int length = objArr.length;
+            int i = 0;
+            while (true) {
+                if (i >= length) {
+                    str = null;
+                    break;
+                }
+                Object obj = objArr[i];
+                if (obj instanceof String) {
+                    str = (String) obj;
+                    break;
+                }
+                i++;
+            }
+            if (str == null || (str2 = MadnessXEngine.abOverrides().get(str)) == null) {
+                return;
+            }
+            try {
+                Class<?> returnType = ((Method) methodHookParam.method).getReturnType();
+                if (returnType == Boolean.TYPE) {
+                    objValueOf = Boolean.valueOf("1".equals(str2) || "true".equalsIgnoreCase(str2));
+                } else if (returnType == Integer.TYPE) {
+                    objValueOf = Integer.valueOf(Integer.parseInt(str2));
+                } else if (returnType == Long.TYPE) {
+                    objValueOf = Long.valueOf(Long.parseLong(str2));
+                } else {
+                    objValueOf = returnType == Float.TYPE ? Float.valueOf(Float.parseFloat(str2)) : Double.valueOf(Double.parseDouble(str2));
+                }
+                methodHookParam.setResult(objValueOf);
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:AbFlag", th);
             }
         }
     }
@@ -729,6 +831,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     Object result = methodHookParam.getResult();
                     if (result == null) {
                         MadnessXEngine.TLog("formatter output=null");
+                        TraceLoad.end("MadnessXEngine.ActiveFormatterCapture.afterHookedMethod", jBegin);
                         return;
                     }
                     Field declaredField = result.getClass().getDeclaredField("LIZ");
@@ -779,8 +882,10 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     TraceLoad.error("MadnessXEngine:3423", th2);
                     MadnessXEngine.TLog("formatter log error=" + th2.getClass().getSimpleName());
                 }
-            } finally {
                 TraceLoad.end("MadnessXEngine.ActiveFormatterCapture.afterHookedMethod", jBegin);
+            } catch (Throwable th3) {
+                TraceLoad.end("MadnessXEngine.ActiveFormatterCapture.afterHookedMethod", jBegin);
+                throw th3;
             }
         }
 
@@ -2004,12 +2109,27 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
-            NativeAuthorDateKeep nativeAuthorDateKeepEnsureAuthorDate;
+            Object[] objArr;
             record(methodHookParam);
-            if (methodHookParam.hasThrowable() || (nativeAuthorDateKeepEnsureAuthorDate = MadnessXEngine.ensureAuthorDate(methodHookParam.thisObject)) == null) {
+            if (methodHookParam.hasThrowable()) {
                 return;
             }
-            nativeAuthorDateKeepEnsureAuthorDate.update(true);
+            NativeAuthorDateKeep nativeAuthorDateKeepEnsureAuthorDate = MadnessXEngine.ensureAuthorDate(methodHookParam.thisObject);
+            if (nativeAuthorDateKeepEnsureAuthorDate != null) {
+                nativeAuthorDateKeepEnsureAuthorDate.update(true);
+            }
+            try {
+                AuthorRowKeep authorRowKeepAuthorKeep = MadnessXEngine.authorKeep(methodHookParam.thisObject);
+                View view = authorRowKeepAuthorKeep == null ? null : authorRowKeepAuthorKeep.ref.get();
+                synchronized (MadnessXEngine.nativeAuthorBound) {
+                    objArr = MadnessXEngine.nativeAuthorBound.get(methodHookParam.thisObject);
+                }
+                if (view != null) {
+                    MadnessXEngine.countryPill(view, objArr != null ? objArr[0] : null);
+                }
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:countryPill", th);
+            }
         }
 
         @Override
@@ -2069,14 +2189,14 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                         authorRowKeepAuthorKeep.restore();
                         View view2 = authorRowKeepAuthorKeep.ref.get();
                         if (view2 != null && view2.getViewTreeObserver().isAlive()) {
-                            view2.getViewTreeObserver().removeOnPreDrawListener(authorRowKeepAuthorKeep);
+                            view2.getViewTreeObserver().removeOnGlobalLayoutListener(authorRowKeepAuthorKeep);
                         }
                     }
                     AuthorRowKeep authorRowKeep = new AuthorRowKeep(methodHookParam.thisObject, view, this.photoTag);
                     synchronized (MadnessXEngine.nativeAuthorKeep) {
                         MadnessXEngine.nativeAuthorKeep.put(methodHookParam.thisObject, authorRowKeep);
                     }
-                    view.getViewTreeObserver().addOnPreDrawListener(authorRowKeep);
+                    view.getViewTreeObserver().addOnGlobalLayoutListener(authorRowKeep);
                     NativeAuthorDateKeep nativeAuthorDateKeepEnsureAuthorDate = MadnessXEngine.ensureAuthorDate(methodHookParam.thisObject);
                     if (nativeAuthorDateKeepEnsureAuthorDate != null) {
                         nativeAuthorDateKeepEnsureAuthorDate.update(true);
@@ -2088,7 +2208,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
-    static final class AuthorRowKeep<A, B extends A & Comparable<B>> implements ViewTreeObserver.OnPreDrawListener {
+    static final class AuthorRowKeep<A, B extends A & Comparable<B>> implements ViewTreeObserver.OnGlobalLayoutListener {
         boolean hid;
         final WeakReference<Object> owner;
         final boolean photoTag;
@@ -2102,14 +2222,14 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
 
         @Override
-        public boolean onPreDraw() {
+        public void onGlobalLayout() {
+            String str;
             NativeAuthorDateKeep nativeAuthorDateKeep;
+            long jBegin = TraceLoad.begin();
             try {
                 if (this.ref.get() == null) {
-                    return true;
-                }
-                synchronized (MadnessXEngine.nativeAuthorBound) {
-                    MadnessXEngine.nativeAuthorBound.get(this.owner.get());
+                    TraceLoad.end("ls AuthorRowKeep.onGlobalLayout", jBegin);
+                    return;
                 }
                 synchronized (MadnessXEngine.nativeAuthorDates) {
                     nativeAuthorDateKeep = MadnessXEngine.nativeAuthorDates.get(this.owner.get());
@@ -2118,10 +2238,17 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     nativeAuthorDateKeep.updateMode();
                 }
                 restore();
+                str = "ls AuthorRowKeep.onGlobalLayout";
             } catch (Throwable th) {
-                TraceLoad.error("MadnessXEngine:AuthorRowKeep", th);
+                try {
+                    TraceLoad.error("MadnessXEngine:AuthorRowKeep", th);
+                    str = "ls AuthorRowKeep.onGlobalLayout";
+                } catch (Throwable th2) {
+                    TraceLoad.end("ls AuthorRowKeep.onGlobalLayout", jBegin);
+                    throw th2;
+                }
             }
-            return true;
+            TraceLoad.end(str, jBegin);
         }
 
         void restore() {
@@ -2277,7 +2404,6 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         void apply(Object obj) {
             OutlierMark outlierMark = this.outlier;
             WeakReference<Object> weakReference = this.aweme;
-            String strCountryOf = null;
             outlierMark.apply(obj, weakReference == null ? null : weakReference.get());
             try {
                 Object objectField = XposedHelpers.getObjectField(obj, "LLLF");
@@ -2307,30 +2433,11 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                         }
                     }
                     WeakReference<Object> weakReference5 = this.aweme;
-                    Object obj2 = weakReference5 == null ? null : weakReference5.get();
-                    if (MadnessXEngine.prefEq("country_badge", "1") && obj2 != null) {
-                        strCountryOf = MadnessXEngine.countryOf(obj2);
+                    if (weakReference5 != null) {
+                        weakReference5.get();
                     }
-                    if (strCountryOf != null && MadnessXEngine.mtkClass != null) {
-                        int iAvatarRoundPct = MadnessXEngine.avatarRoundPct();
-                        if (this.flag == null || !strCountryOf.equals(this.iso) || iAvatarRoundPct != this.flagRound) {
-                            if (this.flag != null) {
-                                view.getOverlay().remove(this.flag);
-                            }
-                            this.flagRound = iAvatarRoundPct;
-                            Object objCallStaticMethod = XposedHelpers.callStaticMethod(MadnessXEngine.mtkClass, "flagIcon", new Object[]{strCountryOf, -1, -1, Integer.valueOf(iAvatarRoundPct)});
-                            if (!(objCallStaticMethod instanceof Drawable)) {
-                                return;
-                            }
-                            this.flag = (Drawable) objCallStaticMethod;
-                            this.iso = strCountryOf;
-                            view.getOverlay().add(this.flag);
-                        }
-                        if (imageView != null) {
-                            imageView.setVisibility(8);
-                        }
-                        position();
-                        return;
+                    if (imageView != null) {
+                        MadnessXEngine.followPlus(imageView);
                     }
                     restore();
                 }
@@ -2341,6 +2448,15 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public void onLayoutChange(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
+            long jBegin = TraceLoad.begin();
+            try {
+                onLayoutChange0(view, i, i2, i3, i4, i5, i6, i7, i8);
+            } finally {
+                TraceLoad.end("ls AvatarCountry.onLayoutChange", jBegin);
+            }
+        }
+
+        void onLayoutChange0(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
             position();
             this.outlier.position();
         }
@@ -2464,6 +2580,24 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static final class AvatarOutline<Z> extends ViewOutlineProvider<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
+        AvatarOutline() {
+        }
+
+        @Override
+        public void getOutline(View view, Outline outline) {
+            int width = view.getWidth();
+            int height = view.getHeight();
+            float fMin = ((Math.min(width, height) / 2.0f) * MadnessXEngine.avatarRoundPct()) / 100.0f;
+            MadnessXEngine.ovalSelf.set(Boolean.TRUE);
+            try {
+                outline.setRoundRect(0, 0, width, height, fMin);
+            } finally {
+                MadnessXEngine.ovalSelf.remove();
+            }
+        }
+    }
+
     static final class AwemeLru<Z> extends LinkedHashMap<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
         AwemeLru() {
             super(64, 0.75f, true);
@@ -2503,9 +2637,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
             long jBegin = TraceLoad.begin();
             try {
-                if (MadnessXEngine.prefOnDefault("banner_unlock", true)) {
-                    methodHookParam.setResult(Boolean.TRUE);
-                }
+                methodHookParam.setResult(Boolean.TRUE);
             } finally {
                 TraceLoad.end("MadnessXEngine.BannerGate.beforeHookedMethod", jBegin);
             }
@@ -2521,20 +2653,20 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             long jBegin = TraceLoad.begin();
             try {
                 Object result = methodHookParam.getResult();
-                if (result != null && MadnessXEngine.prefOnDefault("banner_unlock", true)) {
-                    for (Field field : result.getClass().getDeclaredFields()) {
-                        if (field.getType() == Integer.TYPE && !Modifier.isStatic(field.getModifiers())) {
-                            field.setAccessible(true);
-                            if (field.getInt(result) != 1) {
-                                field.setInt(result, 1);
-                            } else {
-                                continue;
-                            }
-                        }
-                    }
+                if (result == null) {
+                    TraceLoad.end("MadnessXEngine.BannerSnap.afterHookedMethod", jBegin);
                     return;
                 }
-                TraceLoad.end("MadnessXEngine.BannerSnap.afterHookedMethod", jBegin);
+                for (Field field : result.getClass().getDeclaredFields()) {
+                    if (field.getType() == Integer.TYPE && !Modifier.isStatic(field.getModifiers())) {
+                        field.setAccessible(true);
+                        if (field.getInt(result) != 1) {
+                            field.setInt(result, 1);
+                        } else {
+                            continue;
+                        }
+                    }
+                }
             } catch (Throwable th) {
                 try {
                     TraceLoad.error("MadnessXEngine:7424", th);
@@ -2554,7 +2686,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             if (methodHookParam.getResult() == null || Boolean.TRUE.equals(MadnessXEngine.barBgBypass.get())) {
                 return;
             }
-            if (MadnessXEngine.barCapsuleProto == null && (methodHookParam.getResult() instanceof Drawable) && ((Drawable) methodHookParam.getResult()).getConstantState() != null) {
+            if (MadnessXEngine.barCapsuleProto == null && "getGreyBarCapsuleBG".equals(methodHookParam.method.getName()) && (methodHookParam.getResult() instanceof Drawable) && ((Drawable) methodHookParam.getResult()).getConstantState() != null) {
                 MadnessXEngine.barCapsuleProto = ((Drawable) methodHookParam.getResult()).getConstantState();
             }
             ColorDrawable colorDrawable = new ColorDrawable(0);
@@ -2620,6 +2752,15 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public void onLayoutChange(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
+            long jBegin = TraceLoad.begin();
+            try {
+                onLayoutChange0(view, i, i2, i3, i4, i5, i6, i7, i8);
+            } finally {
+                TraceLoad.end("ls BioCenter.onLayoutChange", jBegin);
+            }
+        }
+
+        void onLayoutChange0(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
             try {
                 if (apply()) {
                     TextView textView = this.tv;
@@ -2632,14 +2773,24 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public boolean onPreDraw() {
+            String str;
+            long jBegin = TraceLoad.begin();
             try {
                 if (apply()) {
                     TextView textView = this.tv;
                     textView.post(new ProfileRelayout(textView));
                 }
+                str = "ls BioCenter.onPreDraw";
             } catch (Throwable th) {
-                TraceLoad.error("MadnessXEngine:bioPreDraw", th);
+                try {
+                    TraceLoad.error("MadnessXEngine:bioPreDraw", th);
+                    str = "ls BioCenter.onPreDraw";
+                } catch (Throwable th2) {
+                    TraceLoad.end("ls BioCenter.onPreDraw", jBegin);
+                    throw th2;
+                }
             }
+            TraceLoad.end(str, jBegin);
             return true;
         }
 
@@ -2782,12 +2933,15 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             int iSave = canvas.save();
             canvas.translate(bounds.left, bounds.top);
             MadnessXEngine.bubbleOurs.set(Boolean.TRUE);
+            int iSaveLayerAlpha = canvas.saveLayerAlpha(0.0f, 0.0f, bounds.width(), bounds.height(), 92);
             try {
                 this.v.draw(canvas);
                 MadnessXEngine.bubbleOurs.remove();
+                canvas.restoreToCount(iSaveLayerAlpha);
                 canvas.restoreToCount(iSave);
             } catch (Throwable th) {
                 MadnessXEngine.bubbleOurs.remove();
+                canvas.restoreToCount(iSaveLayerAlpha);
                 throw th;
             }
         }
@@ -3060,6 +3214,18 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                 XposedHelpers.callStaticMethod(MadnessXEngine.mtkClass, "mountChatNudge", new Object[]{methodHookParam.args[0], methodHookParam.thisObject});
             } catch (Throwable th) {
                 TraceLoad.error("MadnessXEngine:chatNudge", th);
+            }
+        }
+    }
+
+    static final class CircleReset<T extends CircleReset<T>> extends BaseHook<CircleReset<T>> {
+        CircleReset() {
+        }
+
+        @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            if (methodHookParam.thisObject instanceof View) {
+                ((View) methodHookParam.thisObject).setTag(2131561158, null);
             }
         }
     }
@@ -3675,9 +3841,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
             long jBegin = TraceLoad.begin();
             try {
-                if (MadnessXEngine.prefOnByDefault("comment_repost")) {
-                    methodHookParam.setResult(Boolean.TRUE);
-                }
+                methodHookParam.setResult(Boolean.TRUE);
             } catch (Throwable th) {
                 try {
                     TraceLoad.error("MadnessXEngine:7285", th);
@@ -3931,6 +4095,100 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static final class DetailBackIcon extends BaseHook<? extends DetailBackIcon> implements Runnable {
+        View bar;
+
+        DetailBackIcon() {
+        }
+
+        DetailBackIcon(View view) {
+            this.bar = view;
+        }
+
+        @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            if (MadnessXEngine.mtkClass == null) {
+                return;
+            }
+            try {
+                for (Field field : methodHookParam.thisObject.getClass().getDeclaredFields()) {
+                    if (field.getType().getName().equals("com.bytedance.tux.navigation.TuxNavBar")) {
+                        field.setAccessible(true);
+                        Object obj = field.get(methodHookParam.thisObject);
+                        if (obj instanceof View) {
+                            DetailBackIcon detailBackIcon = new DetailBackIcon((View) obj);
+                            detailBackIcon.run();
+                            ((View) obj).post(detailBackIcon);
+                        } else {
+                            continue;
+                        }
+                    }
+                }
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:DetailBackIcon", th);
+            }
+        }
+
+        @Override
+        public void run() {
+            ArrayDeque arrayDeque = new ArrayDeque();
+            arrayDeque.add(this.bar);
+            int[] iArr = new int[2];
+            ImageView imageView = null;
+            int i = Integer.MAX_VALUE;
+            while (!arrayDeque.isEmpty()) {
+                View view = (View) arrayDeque.poll();
+                if ((view instanceof ImageView) && view.getVisibility() == 0) {
+                    view.getLocationInWindow(iArr);
+                    if (iArr[0] < i) {
+                        i = iArr[0];
+                        imageView = (ImageView) view;
+                    }
+                }
+                if (view instanceof ViewGroup) {
+                    int i2 = 0;
+                    while (true) {
+                        ViewGroup viewGroup = (ViewGroup) view;
+                        if (i2 < viewGroup.getChildCount()) {
+                            arrayDeque.add(viewGroup.getChildAt(i2));
+                            i2++;
+                        }
+                    }
+                }
+            }
+            if (imageView != null) {
+                if (this.bar.getWidth() <= 0 || i < this.bar.getWidth() * 0.3f) {
+                    try {
+                        XposedHelpers.callStaticMethod(MadnessXEngine.mtkClass, "keepFeedIcon", new Object[]{imageView, "Back"});
+                    } catch (Throwable th) {
+                        TraceLoad.error("MadnessXEngine:DetailBackIcon.run", th);
+                    }
+                }
+            }
+        }
+    }
+
+    static final class DetailSearchIcon extends BaseHook<DetailSearchIcon[][][]> {
+        DetailSearchIcon() {
+        }
+
+        @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            if (MadnessXEngine.mtkClass == null || methodHookParam.args == null) {
+                return;
+            }
+            for (Object obj : methodHookParam.args) {
+                if (obj != null && obj.getClass().getName().equals("com.bytedance.tux.icon.TuxIconView")) {
+                    try {
+                        XposedHelpers.callStaticMethod(MadnessXEngine.mtkClass, "keepFeedIcon", new Object[]{obj, "Finder"});
+                    } catch (Throwable th) {
+                        TraceLoad.error("MadnessXEngine:DetailSearchIcon", th);
+                    }
+                }
+            }
+        }
+    }
+
     static final class DiagHook extends BaseHook<? extends DiagHook> {
         final String tag;
 
@@ -4072,7 +4330,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     MadnessXEngine.RLog("DISLIKE event error=" + th);
                 }
                 try {
-                    MadnessXEngine.nativeToast((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0]), MadnessXEngine.L("Будем показывать меньше таких видео", "We'll show fewer videos like this", "Показуватимемо менше таких відео"));
+                    MadnessXEngine.nativeToast((Context) MadnessXEngine.curApp(), MadnessXEngine.L("Будем показывать меньше таких видео", "We'll show fewer videos like this", "Показуватимемо менше таких відео"));
                 } catch (Throwable th2) {
                     TraceLoad.error("MadnessXEngine:7889", th2);
                 }
@@ -4117,6 +4375,18 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public boolean onPreDraw() {
+            long jBegin = TraceLoad.begin();
+            try {
+                boolean zOnPreDraw0 = onPreDraw0();
+                TraceLoad.end("ls DislikeAttach.onPreDraw", jBegin);
+                return zOnPreDraw0;
+            } catch (Throwable th) {
+                TraceLoad.end("ls DislikeAttach.onPreDraw", jBegin);
+                throw th;
+            }
+        }
+
+        boolean onPreDraw0() {
             View view;
             View view2;
             try {
@@ -4933,6 +5203,15 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public void onGlobalLayout() {
+            long jBegin = TraceLoad.begin();
+            try {
+                onGlobalLayout0();
+            } finally {
+                TraceLoad.end("ls DislikeRow.onGlobalLayout", jBegin);
+            }
+        }
+
+        void onGlobalLayout0() {
             syncShown();
         }
 
@@ -4943,13 +5222,22 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public void onLayoutChange(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
+            long jBegin = TraceLoad.begin();
+            try {
+                onLayoutChange0(view, i, i2, i3, i4, i5, i6, i7, i8);
+            } finally {
+                TraceLoad.end("ls DislikeRow.onLayoutChange", jBegin);
+            }
+        }
+
+        void onLayoutChange0(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
             if (getParent() == null) {
                 view.removeOnLayoutChangeListener(this);
             } else {
                 if (getWidth() <= 0) {
                     return;
                 }
-                if (this.slot.getWidth() != getWidth()) {
+                if (this.slot.getWidth() > 0 && this.slot.getWidth() != getWidth()) {
                     post(new ReLayout(this));
                 }
                 place(getWidth(), getHeight());
@@ -4978,6 +5266,18 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public boolean onPreDraw() {
+            long jBegin = TraceLoad.begin();
+            try {
+                boolean zOnPreDraw0 = onPreDraw0();
+                TraceLoad.end("ls DislikeRow.onPreDraw", jBegin);
+                return zOnPreDraw0;
+            } catch (Throwable th) {
+                TraceLoad.end("ls DislikeRow.onPreDraw", jBegin);
+                throw th;
+            }
+        }
+
+        boolean onPreDraw0() {
             try {
                 syncShown();
             } catch (Throwable th) {
@@ -4987,27 +5287,35 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
 
         void place(int i, int i2) {
-            View view = icon() != null ? this.likeIcon : this.like;
-            int width = i / 2;
-            View view2 = view;
-            int left = 0;
-            for (int i3 = 0; i3 < 12 && view2 != null && view2 != this.slot; i3++) {
-                left += view2.getLeft();
-                view2 = view2.getParent() instanceof View ? (View) view2.getParent() : null;
+            int left = (i - this.sz) / 2;
+            View Icon = icon();
+            if (Icon != 0 && Icon.getWidth() > 0 && this.slot.getParent() == getParent()) {
+                int width = Icon.getWidth() / 2;
+                while (Icon != 0 && Icon != this.slot) {
+                    width += Icon.getLeft();
+                    Icon = Icon.getParent() instanceof View ? (View) Icon.getParent() : 0;
+                }
+                left = ((this.slot.getLeft() - getLeft()) + width) - (this.sz / 2);
             }
-            if (view2 == this.slot && view.getWidth() > 0) {
-                width = left + (view.getWidth() / 2);
+            int iMax = Math.max(0, Math.min(Math.max(0, i - this.sz), left));
+            int i3 = (i2 - this.sz) / 2;
+            if (this.iv.getLeft() == iMax && this.iv.getTop() == i3 && this.iv.getWidth() == this.sz) {
+                return;
             }
+            ImageView imageView = this.iv;
             int i4 = this.sz;
-            int iMax = Math.max(0, Math.min(i - i4, width - (i4 / 2)));
-            int i5 = this.sz;
-            int i6 = (i2 - i5) / 2;
-            this.iv.layout(iMax, i6, iMax + i5, i5 + i6);
+            imageView.layout(iMax, i3, iMax + i4, i4 + i3);
         }
 
         void syncShown() {
+            int i = 4;
             boolean zLikeShown = likeShown();
-            int i = zLikeShown ? 0 : 8;
+            boolean z = (MadnessXEngine.prefEq("dislike_btn", "1") && this.slot.getParent() == getParent() && this.slot.getVisibility() != 8) ? false : true;
+            if (zLikeShown) {
+                i = 0;
+            } else if (z) {
+                i = 8;
+            }
             if (getVisibility() != i) {
                 setVisibility(i);
             }
@@ -5056,7 +5364,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                 if (view2 != null && imageView != null && view2.getParent() != null) {
                     int width = this.slot.getWidth();
                     if (width <= 0 || this.like.getWidth() <= 0) {
-                        str = "㧒贊\ue666똴帰ⱁ\ue38e힌蔆\udde5䌋⨝拋視艦\uf501\ueb89ﺜ쿇ꅨ䶤漮㋘\uebdc◬\u181b꿷珓㏰䣀鼕ꐥ⎏끳\ude9e";
+                        str = "ᓯ쀔歛\ue299㸀죶螳䆌蒜霤㊢Ⲝٞ쏌\ue2c5ො\ue8dd甇ꆞ\udd13ሶ▽\ue9bc\ue4b9\uf434ꉛ\uaa3f쐹쑜훡㯪ಒ✞\uf52a⻇";
                         i9 = 812094080;
                         i10 = 123707636;
                         i11 = 1195763625;
@@ -5084,21 +5392,21 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                             }
                             return;
                         }
-                        str = "䄱郵궞然攧뵔⨎杫蜛捡銈㶶༛\u2066䋔ꃏ\ue8eaꞵ睾䵤﵄酬獖唂듪ۡꚎ悓뽴民屫\ue5c9䛚嫇\uf486";
+                        str = "\uec83筄㏾佈ရ㱦꫶\udd68浉阎㫕蒺薔腜憨龬ᤦㇶ짳দ\uec8e\uf5b0⠘틓昛调岭㶀\ueae2갮\ude51鐳鹉䰞喝";
                         i9 = 812094304;
                         i10 = 425697524;
                         i11 = 1195745193;
                         i12 = 347595266;
                     }
-                    TraceLoad.end(xnaxanhvd144731b1_1(str, i9, i10, i11, i12, 0), jBegin);
+                    TraceLoad.end(reemugvfd144731b1_1(str, i9, i10, i11, i12, 0), jBegin);
                 }
                 this.slot.removeOnLayoutChangeListener(this);
-                str = "䝲熊桞똏ᗃ\ue121돒蛳㤏폂뽣昸娀⒏졸ƫ汖㜀焺ꙩ\u0ef8\ud9da\uf6f4\udd33窨䮒⯴\uf052摨궂㶥縫濯꒦읬";
+                str = "鳫삘唟Ɇ\u2fdfﰆꬒ鋝炏Ṧᔦ⽳ꐷ韫刚\ud825城\ue159ﭲೳ濡뮝莍ᕿ媟ꛂዱ\uf84c듇유慝㣧估肧\u0af8";
                 i9 = 812094112;
                 i10 = 90153204;
                 i11 = 1195765673;
                 i12 = -1799888381;
-                TraceLoad.end(xnaxanhvd144731b1_1(str, i9, i10, i11, i12, 0), jBegin);
+                TraceLoad.end(reemugvfd144731b1_1(str, i9, i10, i11, i12, 0), jBegin);
             } catch (Throwable th) {
                 try {
                     TraceLoad.error("MadnessXEngine:7781", th);
@@ -5221,6 +5529,15 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public void onLayoutChange(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
+            long jBegin = TraceLoad.begin();
+            try {
+                onLayoutChange0(view, i, i2, i3, i4, i5, i6, i7, i8);
+            } finally {
+                TraceLoad.end("ls DislikeWait.onLayoutChange", jBegin);
+            }
+        }
+
+        void onLayoutChange0(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
             if (i3 - i <= 0) {
                 return;
             }
@@ -5521,7 +5838,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             try {
                 ClassLoader classLoader = MadnessXEngine.class.getClassLoader();
                 try {
-                    classLoader = ((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getClassLoader();
+                    classLoader = ((Context) MadnessXEngine.curApp()).getClassLoader();
                 } catch (Throwable th) {
                 }
                 Class clsFindClass = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.activestatus.impl.IMActiveStatusImpl", classLoader);
@@ -5735,7 +6052,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             int i2;
             int i3;
             int i4;
-            String strXnaxanhvd415acfa9_1;
+            String strReemugvfd415acfa9_1;
             String str2;
             Integer num;
             String str3;
@@ -5746,7 +6063,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             long jBegin = TraceLoad.begin();
             try {
                 if (methodHookParam.args == null || methodHookParam.args.length != 1 || methodHookParam.args[0] == null) {
-                    str = "浟骔\uf76d鬬뛆媺육对彼崱빡㊉牷ꤱ찗⥶䯼碹麼쀖甼\uef43뇌ퟐ㉹↙㼇퓂\udf7a\uefc8挎鵬㾥";
+                    str = "爅蔑ﶕ⡇\ueb55\ue961ꎢḬ䕝લ㳏㖜깾飇楲튪쨺칅芆먁\uf075绁獘ᚵꀳ踨䐴\ue98d福즭꧀a爖";
                     i = -249290092;
                     i2 = 1854843363;
                     i3 = -609359455;
@@ -5757,7 +6074,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                         if (MadnessXEngine.prefEq("friend_cmt", "1")) {
                             Object objCallMethod = XposedHelpers.callMethod(obj, "getAweme", new Object[0]);
                             if (objCallMethod == null) {
-                                str = "⅛䅸炆聳匨읷毷\ue33f\ue2bc﹜瘗魏酏\u0bfc븥\ue2efꣀꛚ宨㦬䟾樂㠣䪷\ueb8aᨡ䐮傫磾쭏\udee0溄둤";
+                                str = "ࡦ臭䋉庭廨ẫ뇉娑瀇″綝\ude84錌Ꝯಖꠗ䒃Ⴆךּ嫡脮鱧呗ℴ\uf643\uf681ᙫ⦊莪駯\u1a1c鐒얬";
                                 i = -249289292;
                                 i2 = 479111651;
                                 i3 = -609476191;
@@ -5770,7 +6087,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                 }
                                 String str4 = str2;
                                 if (str4 == null || str4.length() == 0) {
-                                    strXnaxanhvd415acfa9_1 = "MadnessXEngine.FcBind.afterHookedMethod";
+                                    strReemugvfd415acfa9_1 = "MadnessXEngine.FcBind.afterHookedMethod";
                                 } else {
                                     Object obj2 = methodHookParam.thisObject;
                                     synchronized (MadnessXEngine.fcState) {
@@ -5780,7 +6097,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                     }
                                     try {
                                         if (XposedHelpers.callMethod(objCallMethod, "getAwemeRawAd", new Object[0]) != null) {
-                                            str3 = "㵛䔄텆꽘鮔ヿᲵၴឧ娪叔쓩\ue683遃ǖտ鴨溲\uddb2웸㝦⓫ﭹ\ue19f罾煑헏\ue378㎱善䑮쨫⬓";
+                                            str3 = "䵚烔\u0084턼ന渄鹜祄˨漭Ƃ쿗⪢ḝ챨䍪吧ꒁ렱贚䱙汚ᚸ\ufb19̦台\ue1eb㺦\uf063㭸䖄ꬄ飆";
                                             i5 = -249289452;
                                             i6 = 378448355;
                                             i7 = -609482335;
@@ -5809,12 +6126,12 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                                         }
                                                     }
                                                     if (!MadnessXEngine.anyFriendKnown()) {
-                                                        str3 = "⅕纀၍㛋嫏댍\uf2e4芬ꥉ維枻훌윔䔉䙭괇욜ভ竻㇠\ueeb2ᣳ揖舺쪁㴡뿐㌶\u0fbd署\uea35\ue33d悍";
+                                                        str3 = "܅╎ӹꉒ훴שׂ⽽䟋㲘鑘ᡤ搮\u07bfⳏ勴Ù뾡ゟᛇ⨦됯⇈蒰蓠槖⧐僦\uda80써م쒊\ufa6e\uf5e7";
                                                         i5 = -249289676;
                                                         i6 = 76458467;
                                                         i7 = -609467999;
                                                     } else if (MadnessXEngine.fcPending.get() >= 4) {
-                                                        str3 = "ᵕ\uea94प鋎\uebee鮞臸ୟ靋⧈ゖ⊾蓋ಭ䛦⿱⍷겐꓾쨿嶟샭ᩨﴁ諶蔙苞\uf6fa䉕\uddce䯪刀૿";
+                                                        str3 = "䘅\ue0e5졊娀即膏裙딞ﻆ醩㭼꯳끔\ue767鎼畲\ue4e9腥㉥ㄳ⚇뇫ᐮ㈙Μ㹣瓞ﭤῺ画䈕꿛荟";
                                                         i5 = -249289708;
                                                         i6 = 110012899;
                                                         i7 = -609465951;
@@ -5826,7 +6143,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                                         MadnessXEngine.fcPending.incrementAndGet();
                                                         MadnessXEngine.FC_EXEC.execute(new FcFetch(str4, objCallMethod));
                                                     } else {
-                                                        str3 = "\ue158虰瓱⸐ᗱ䋌꼮籚敊\udad7쓑婔ﵮ뼕嘚\ud976ˇᏯ唾㶔\uf84b㒝젂拨\ue397Ẻ毋Ĳᯟ‖\uf548쮌珰";
+                                                        str3 = "髤ᴅ釓㧪\u2fda핵\ued16䎕⑹뺰౷༩鏮乍᪢∯╘\ue0ad옊攈斤䤇\ue44a⡤薵蠝熜活膭箽괡\u0aa9돝";
                                                         i5 = -249288716;
                                                         i6 = 948873699;
                                                         i7 = -609439327;
@@ -5837,7 +6154,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                                 }
                                                 return;
                                             }
-                                            str3 = "⅕嚀ㅆ﨨穙枙았磎럐\ue439讪崳\ue55fꏒ\uf7ab忳ല牚塞\u1af6ᴞⵞ试䘺\ue047ꘌ俬仏䖢\u103b94嚜煈";
+                                            str3 = "蔅魈ꯞꪄ䙸ꛊ≸䞝ଇ鿵쨄쁳憞磗ח帩跋㻸죉\ud866뾱걃攟\ue46b\ud986ﺆᩤ籏寲䏺㜔\ud843匄";
                                             i5 = -249289612;
                                             i6 = 9349603;
                                             i7 = -609463903;
@@ -5846,26 +6163,26 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                     } catch (Throwable th4) {
                                         TraceLoad.error("MadnessXEngine:7487", th4);
                                     }
-                                    strXnaxanhvd415acfa9_1 = xnaxanhvd415acfa9_1(str3, i5, i6, i7, i8, 0);
+                                    strReemugvfd415acfa9_1 = reemugvfd415acfa9_1(str3, i5, i6, i7, i8, 0);
                                 }
                             }
-                            TraceLoad.end(strXnaxanhvd415acfa9_1, jBegin);
+                            TraceLoad.end(strReemugvfd415acfa9_1, jBegin);
                         }
-                        str = "⅛쥸趀\uecb4\uf5fd敏ꋽ킆\ue7e1琐ᧃ갑䅧ꬤ淯콍띁쭄灡汼\uf0c8ꗖ搅⪶㹐첮\ue1a1䛘\udd49蝰刈\uead6\udcb1";
+                        str = "試ΐᅗ㦗\uf6f5퓥ࡽ갑탳䫺嵍勈䙭ㄩ㞲\uda64聜酯嚗烠ꨨ噹붸힔ꈌﺅ涊頕⋉䖶钄\u1cff餇";
                         i = -249289228;
                         i2 = 412002787;
                         i3 = -609472095;
                         i4 = -486224719;
                     } else {
-                        str = "敟銑阼퓜擞㒙\ue76b春₸ꍓ⒭쯌\ue5ca轹햅띭韙\ue2c0⋶尿녻哱糡Ⳣ떠\u0eec\udca8櫥୵獒깾ꌘ㵡";
+                        str = "\uf405य़墳\ue950癳\uec41ﶞﰿ⤺\u0fe0狮\uf301汶烚ꎪ\ue746㓚ᦵ肏祏뫂῏꼔겮蒕\ue7d2။뎞華ⵧ礉\uf5de쁇";
                         i = -249290156;
                         i2 = 1653516771;
                         i3 = -609363551;
                         i4 = -1559966538;
                     }
                 }
-                strXnaxanhvd415acfa9_1 = xnaxanhvd415acfa9_1(str, i, i2, i3, i4, 0);
-                TraceLoad.end(strXnaxanhvd415acfa9_1, jBegin);
+                strReemugvfd415acfa9_1 = reemugvfd415acfa9_1(str, i, i2, i3, i4, 0);
+                TraceLoad.end(strReemugvfd415acfa9_1, jBegin);
             } catch (Throwable th5) {
                 try {
                     TraceLoad.error("MadnessXEngine:7502", th5);
@@ -6155,33 +6472,48 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             try {
                 Object result = methodHookParam.getResult();
                 if (result instanceof List) {
-                    if (methodHookParam.thisObject != null && MadnessXEngine.prefEq("cf_ads", "1")) {
-                        MadnessXEngine.cleanFeedList(methodHookParam.thisObject);
-                    }
                     List list = (List) result;
-                    List<Object> listFilteredFeed = MadnessXEngine.filteredFeed(list);
-                    if (listFilteredFeed == null) {
-                        str = "MadnessXEngine.FeedFilter.afterHookedMethod";
-                    } else {
-                        try {
-                            list.clear();
-                            list.addAll(listFilteredFeed);
-                            methodHookParam.setResult(list);
-                        } catch (Throwable th) {
-                            TraceLoad.error("MadnessXEngine:4836", th);
-                            methodHookParam.setResult(listFilteredFeed);
+                    long jIdentityHashCode = (((long) System.identityHashCode(list)) << 20) ^ ((long) list.size());
+                    synchronized (MadnessXEngine.FEED_DONE) {
+                        if (MadnessXEngine.FEED_DONE.containsKey(Long.valueOf(jIdentityHashCode))) {
+                            str = "MadnessXEngine.FeedFilter.afterHookedMethod";
+                        } else {
+                            if (methodHookParam.thisObject != null && MadnessXEngine.prefEq("cf_ads", "1")) {
+                                MadnessXEngine.cleanFeedList(methodHookParam.thisObject);
+                            }
+                            List<Object> listFilteredFeed = MadnessXEngine.filteredFeed(list);
+                            try {
+                                if (listFilteredFeed != null) {
+                                    try {
+                                        list.clear();
+                                        list.addAll(listFilteredFeed);
+                                        methodHookParam.setResult(list);
+                                    } catch (Throwable th) {
+                                        TraceLoad.error("MadnessXEngine:4836", th);
+                                        methodHookParam.setResult(listFilteredFeed);
+                                    }
+                                    synchronized (MadnessXEngine.FEED_DONE) {
+                                        MadnessXEngine.FEED_DONE.put(Long.valueOf((((long) System.identityHashCode(list)) << 20) ^ ((long) list.size())), Boolean.TRUE);
+                                    }
+                                    return;
+                                }
+                                synchronized (MadnessXEngine.FEED_DONE) {
+                                    MadnessXEngine.FEED_DONE.put(Long.valueOf(jIdentityHashCode), Boolean.TRUE);
+                                }
+                                str = "MadnessXEngine.FeedFilter.afterHookedMethod";
+                                TraceLoad.error("MadnessXEngine:4837", th);
+                                return;
+                            } finally {
+                                TraceLoad.end("MadnessXEngine.FeedFilter.afterHookedMethod", jBegin);
+                            }
                         }
                     }
-                    return;
+                } else {
+                    str = "MadnessXEngine.FeedFilter.afterHookedMethod";
                 }
-                str = "MadnessXEngine.FeedFilter.afterHookedMethod";
                 TraceLoad.end(str, jBegin);
             } catch (Throwable th2) {
-                try {
-                    TraceLoad.error("MadnessXEngine:4837", th2);
-                } finally {
-                    TraceLoad.end("MadnessXEngine.FeedFilter.afterHookedMethod", jBegin);
-                }
+                TraceLoad.error("MadnessXEngine:4837", th2);
             }
         }
     }
@@ -6662,6 +6994,69 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static final class FollowPlus<T extends FollowPlus<T>> extends Drawable<FollowPlus<T>> {
+        final Paint bg;
+        final Drawable src;
+
+        FollowPlus(Drawable drawable) {
+            Paint paint = new Paint(1);
+            this.bg = paint;
+            this.src = drawable;
+            MadnessXEngine.loadNy();
+            int i = MadnessXEngine.themeColor | (-16777216);
+            float f = (i >> 16) & 255;
+            float f2 = (i >> 8) & 255;
+            float f3 = i & 255;
+            drawable.mutate().setColorFilter(new ColorMatrixColorFilter(new float[]{0.0f, 1.0f - (f / 255.0f), 0.0f, 0.0f, f, 0.0f, 1.0f - (f2 / 255.0f), 0.0f, 0.0f, f2, 0.0f, 1.0f - (f3 / 255.0f), 0.0f, 0.0f, f3, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f}));
+            paint.setColor(i);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            if (MadnessXEngine.roundGlobalOn()) {
+                float fMin = Math.min(bounds.width(), bounds.height()) / 2.0f;
+                float fAvatarRoundPct = (MadnessXEngine.avatarRoundPct() * fMin) / 100.0f;
+                float fExactCenterX = bounds.exactCenterX();
+                float fExactCenterY = bounds.exactCenterY();
+                canvas.drawRoundRect(fExactCenterX - fMin, fExactCenterY - fMin, fExactCenterX + fMin, fExactCenterY + fMin, fAvatarRoundPct, fAvatarRoundPct, this.bg);
+            }
+            this.src.draw(canvas);
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            int intrinsicHeight = this.src.getIntrinsicHeight();
+            return intrinsicHeight;
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            int intrinsicWidth = this.src.getIntrinsicWidth();
+            return intrinsicWidth;
+        }
+
+        @Override
+        public int getOpacity() {
+            return -3;
+        }
+
+        @Override
+        protected void onBoundsChange(Rect rect) {
+            this.src.setBounds(rect);
+        }
+
+        @Override
+        public void setAlpha(int i) {
+            this.src.setAlpha(i);
+            this.bg.setAlpha(i);
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+        }
+    }
+
     static final class FontAssetSwap<A, B extends A & Comparable<B>> extends BaseHook {
         FontAssetSwap() {
         }
@@ -6801,101 +7196,6 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                 methodHookParam.setResult(Boolean.TRUE);
             } finally {
                 TraceLoad.end("MadnessXEngine.ForceTrue.beforeHookedMethod", jBegin);
-            }
-        }
-    }
-
-    static final class ForceVerify<A, B extends A & Comparable<B>> extends BaseHook {
-        final String label;
-
-        ForceVerify(String str) {
-            this.label = str;
-        }
-
-        @Override
-        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
-            long jBegin = TraceLoad.begin();
-            try {
-                if ("1234".equals(MadnessXEngine.tryCall(methodHookParam.thisObject, "getUid"))) {
-                    methodHookParam.setResult("Madness");
-                    if (MadnessXEngine.vlogged.add(this.label)) {
-                        MadnessXEngine.MDbg("MadnessXEngine VERIFY-CALLER[" + this.label + "]:\n" + Log.getStackTraceString(new Throwable()));
-                    }
-                }
-            } catch (Throwable th) {
-                try {
-                    TraceLoad.error("MadnessXEngine:6481", th);
-                } finally {
-                    TraceLoad.end("MadnessXEngine.ForceVerify.afterHookedMethod", jBegin);
-                }
-            }
-        }
-    }
-
-    static final class ForceVerifyFields<A, B extends A & Comparable<B>> extends BaseHook {
-        ForceVerifyFields() {
-        }
-
-        @Override
-        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
-            Object objectField;
-            long jBegin = TraceLoad.begin();
-            try {
-                if (!"1234".equals(methodHookParam.getResult())) {
-                    TraceLoad.end("MadnessXEngine.ForceVerifyFields.afterHookedMethod", jBegin);
-                    return;
-                }
-                MadnessXEngine.lastAdminHit = SystemClock.uptimeMillis();
-                try {
-                    objectField = XposedHelpers.getObjectField(methodHookParam.thisObject, "customVerify");
-                } catch (Throwable th) {
-                    TraceLoad.error("MadnessXEngine:6524", th);
-                    objectField = null;
-                }
-                if (!"Madness".equals(objectField)) {
-                    try {
-                        XposedHelpers.setObjectField(methodHookParam.thisObject, "customVerify", "Madness");
-                    } catch (Throwable th2) {
-                        TraceLoad.error("MadnessXEngine:6526", th2);
-                    }
-                    try {
-                        XposedHelpers.setObjectField(methodHookParam.thisObject, "enterpriseVerifyReason", "Madness");
-                    } catch (Throwable th3) {
-                        TraceLoad.error("MadnessXEngine:6527", th3);
-                    }
-                    try {
-                        XposedHelpers.setIntField(methodHookParam.thisObject, "verificationType", 2);
-                    } catch (Throwable th4) {
-                        TraceLoad.error("MadnessXEngine:6528", th4);
-                    }
-                }
-            } catch (Throwable th5) {
-                try {
-                    TraceLoad.error("MadnessXEngine:6530", th5);
-                } finally {
-                    TraceLoad.end("MadnessXEngine.ForceVerifyFields.afterHookedMethod", jBegin);
-                }
-            }
-        }
-    }
-
-    static final class ForceVerifyType extends BaseHook<ForceVerifyType[][][]> {
-        ForceVerifyType() {
-        }
-
-        @Override
-        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
-            long jBegin = TraceLoad.begin();
-            try {
-                if ("1234".equals(MadnessXEngine.tryCall(methodHookParam.thisObject, "getUid"))) {
-                    methodHookParam.setResult(2);
-                }
-            } catch (Throwable th) {
-                try {
-                    TraceLoad.error("MadnessXEngine:2398", th);
-                } finally {
-                    TraceLoad.end("MadnessXEngine.ForceVerifyType.afterHookedMethod", jBegin);
-                }
             }
         }
     }
@@ -7545,7 +7845,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             int i2;
             int i3;
             int i4;
-            String strXnaxanhvd89aab63a_1;
+            String strReemugvfd89aab63a_1;
             boolean z;
             Object objCallMethod;
             long jBegin = TraceLoad.begin();
@@ -7559,7 +7859,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                 Object objCallMethod2 = XposedHelpers.callMethod(obj, "getVoContentType", new Object[0]);
                                 if (objCallMethod2 == null) {
                                     MadnessXEngine.alog("prebind: line null");
-                                    str = "䕸䶲ꓨ輯ꚓ\uaafd吱釐슖漅Ᏺ傠덃ꢿ璅䵮貶捕\ue3c5럵\udf1bᶯ\ue55e쐎ḃ셁옝\uf3fc卍㟧뜝톀퀐\ue3ad\u1cbbꀿ娞聦⺥㘺봙";
+                                    str = "䜬珙\ue692翷\ue037䧸ᔟ䤇룐ꊑ\uead2끜ꝸᐧ짓\u0e75ꚫ巅\ue9e5佞ϓ映砣㵃瑈\uf1b1ޜ갅\uee43霸\udaf3嚖\ue0ccຕ\ue419ཱ⯿麬犮ෛ㖫";
                                     i = 1068238909;
                                     i2 = -1166702199;
                                     i3 = 8961596;
@@ -7568,7 +7868,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                     try {
                                         Object objCallMethod3 = XposedHelpers.callMethod(objCallMethod2, "getContent", new Object[0]);
                                         if (!(objCallMethod3 instanceof CharSequence) || ((CharSequence) objCallMethod3).length() == 0) {
-                                            str = "㼕핈盜ۯ쩵\uea10玔覌\udec3ꔻ\uf71d塑趧節ꗬ뎷⛍✩웇ۋ㙢띱獐⇀\udeed፰褃邹㋁舰뙩䴣茟䈒\uf892税髐锃\ue2e5륆䬃";
+                                            str = "猭霒ﴡꁨቸ㗟哀疰ጪ\uf7d8餲䚦㶽澘४Ố夌彠הּ䘾퇤\uf419ዢ魛Ꝅ痞㚩ħ之ꎋ\uf7bb\uede1\uec29䒵\ue80d鳣爑桂鵠㈓Ⲙ";
                                             i = 1068239005;
                                             i2 = -1334474359;
                                             i3 = 8951356;
@@ -7626,7 +7926,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                                         MadnessXEngine.alog("prebind: uid=" + objCallMethod + " epoch=" + l + " kind=" + objActivityTypeOf + " -> " + objCallStaticMethod);
                                                     } else {
                                                         MadnessXEngine.alog("prebind: decorate returned " + objCallStaticMethod + " for " + objCallMethod3);
-                                                        str = "괕䭆䂤턎ᬩ\uf57f\u086f꜏ᖝ㊹䒝Н镎衃옝揀䯭椀\u180e䒅쑴萎ု섞讍쩒妨ﷰᯮ鍆놫址鐿\ue2a1⮉抷蒞ࠋ⠾ᵝښ";
+                                                        str = "㌯弒쨠鈆㳜冠\ud840繃蟼歀ࠛ䴇䬎炇ﹽ\ue057䣚愿裡ﾇ繂芮\ude03蘇瞅ˠ鰟G䝩饒貨ኻ栀쒠뤄寳膸똗\uf4c1얀\ue811";
                                                         i = 1068239581;
                                                         i2 = -1804236407;
                                                         i3 = 8914492;
@@ -7634,19 +7934,19 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                                     return;
                                                 }
                                                 MadnessXEngine.alog("prebind: uid=" + objCallMethod + " no epoch (known=" + MadnessXEngine.activityUidEpoch.size() + ") text=" + objCallMethod3);
-                                                str = "㜕쵀\ue767\udf2e䧩촥鄞ᳮ셒埃嶽㤳\udff9꥓◑痌몏㳒⤶箁砳\ud821\ud8a6ㆥ䫆់苜夗埵倖뒢搽艔倫龀ꡢ嵄\uecae犫䏲\ue58c";
+                                                str = "猬뜒\ue924㐥앨̎䢨ఞᑆ讁돁\ude7d﹘툄\udcd5溣~虜뀄Ⱁ\ue621䤄\ue543\uab1a憌뀦수睧迱㱒ᓀꘞ愉謎遤짯괖톕⸾請뫖";
                                                 i = 1068239261;
                                                 i2 = -1602909815;
                                                 i3 = 8967740;
                                             } else {
-                                                strXnaxanhvd89aab63a_1 = "MadnessXEngine.InboxReadTime.beforeHookedMethod";
+                                                strReemugvfd89aab63a_1 = "MadnessXEngine.InboxReadTime.beforeHookedMethod";
                                             }
                                         }
                                         i4 = -173488849;
                                     } catch (Throwable th4) {
                                         TraceLoad.error("MadnessXEngine:5525", th4);
                                         MadnessXEngine.alog("prebind: getContent " + th4);
-                                        str = "縕鄯納آ灪贬䌅鱨餃癑벎\uffd1ʤ뤯\uf3eaḍ됈昆刺܀门羈袱ϛ੶ᷗ됳ﳹ嬢\uf2d1ᓑ폾͔ﷺ溶\uf7b8\udf94蒎䔫\udd4f윽";
+                                        str = "眭挅诳בֿ\u2451ﳃ㣺ೠ屷娸ﶷ섐퉥吻쇯祅炡憿静ꚾᑺ괨妑㋧\ud940זּ孌←\uf3b6㌩灏䰀뀸≗ִ꾡Ⳮ່襫헵勏";
                                         i = 1068239037;
                                         i2 = -1300919927;
                                         i3 = 8953404;
@@ -7656,39 +7956,39 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                             } catch (Throwable th5) {
                                 TraceLoad.error("MadnessXEngine:5523", th5);
                                 MadnessXEngine.alog("prebind: getVoContentType " + th5);
-                                str = "인헸廽䯪\ud862뜵膭\u209f鳵\ue967䲤ᨗ\uf3b7晢滪⻒ꅾ鵈屹쨯嚮맯\ue382㻤赫㒮爬项Ī\ueb07∥⟓\uf47b\ufff7喵諄\uda15蕑\ued33뷸ឌ";
+                                str = "缬\u0bd3䲟⦝⸶Ჹ\ude33\ud8d2名㰔캟翳\ude12\uded5馵噛阻낵㺏톃샋鑺鏾芟䎻｟뛼訋뿈빲藍Ḁᒠ䠠鬶\ue9d2\u1af1⡦圍휯뗨";
                                 i = 1068238973;
                                 i2 = -1099593335;
                                 i3 = 8957500;
                                 i4 = 900252968;
                             }
-                            strXnaxanhvd89aab63a_1 = xnaxanhvd89aab63a_1(str, i, i2, i3, i4, 0);
+                            strReemugvfd89aab63a_1 = reemugvfd89aab63a_1(str, i, i2, i3, i4, 0);
                         } else {
                             MadnessXEngine.alog("prebind: net_time off");
-                            str = "쐱愮\ue97f㎯䄑亭賈ᳵꤹ뉣鈢흇驊嗎㖍䉾돸\uf629鱙ᬵ揣\udbd8셤◰衳姧蹔료胎섻甦騛챐伕鼏响醰㡋瞩ꨄ셂";
+                            str = "뼢ﯤ趐ꁷ짙陉拈\uf01eᙂZ甄ꄣ\ued1d\ue78eɅꋹᘰ\uec08ථ\ue158\ufadf⦡ݧ薖⟅鬨蝧솬\uef56\udb99揻듓떽ᴁ珔\ue752蚚鷋鴺肁婼";
                             i = 1068240893;
                             i2 = -965375607;
                             i3 = 8998460;
                         }
-                        TraceLoad.end(strXnaxanhvd89aab63a_1, jBegin);
+                        TraceLoad.end(strReemugvfd89aab63a_1, jBegin);
                     }
                     MadnessXEngine.alog("prebind: mtkClass null");
-                    str = "쀱紪ꨥ\ue2f2\ue81a┇鮆ᖴ艘Ꙧ䏭ጱ㻗⚶竺\udc5a氯촺越ꩠ\u0a4fˢ쯺ꮰȅ됔逐\ue901䊿⍐쫶㓴㲰鍚뺛諙镡\uec5a갛鶼锿";
+                    str = "뼢\uebe4\uf399僨㙊\u2e78\uf622떒栒눺쯂巼⃀僸⛟蟺鲩큪팗ℽ莉㬒磢籑\uf3dbﵨ첈旍㦏嚁鄿쇟\udfc4ヲ詿蟻\uef64믈侰⋳䰤";
                     i = 1068240765;
                     i2 = -831157879;
                     i3 = 9006652;
                     i4 = 900252974;
-                    strXnaxanhvd89aab63a_1 = xnaxanhvd89aab63a_1(str, i, i2, i3, i4, 0);
-                    TraceLoad.end(strXnaxanhvd89aab63a_1, jBegin);
+                    strReemugvfd89aab63a_1 = reemugvfd89aab63a_1(str, i, i2, i3, i4, 0);
+                    TraceLoad.end(strReemugvfd89aab63a_1, jBegin);
                 }
                 MadnessXEngine.alog("prebind: no row arg");
-                str = "丕\ue15f\ue0d9╛뤫搴윂\ue773\ue810ﬥ櫅鷖־甜앰\u20f1曬놭\udff3￬䁲툵훊≙鏣\ue9c2炍뙫뇛⾒顉ㆊ簅䱢䩲躖\ue20a뙢醍鍡麗";
+                str = "뜣ꌄ놣盄簐萄쳵括\u13ff\uda2e\ud9ae들嚺쥻顶ࢡ\ue6dc瘬蛮췿᪲ტ兝ꦉ\uda64晷ꍺ锕\ud97d㏙靗汎닣髅鱦䛘啭웋餖\uf88f㮭";
                 i = 1068240573;
                 i2 = -764049015;
                 i3 = 8986172;
                 i4 = -1247230673;
-                strXnaxanhvd89aab63a_1 = xnaxanhvd89aab63a_1(str, i, i2, i3, i4, 0);
-                TraceLoad.end(strXnaxanhvd89aab63a_1, jBegin);
+                strReemugvfd89aab63a_1 = reemugvfd89aab63a_1(str, i, i2, i3, i4, 0);
+                TraceLoad.end(strReemugvfd89aab63a_1, jBegin);
             } catch (Throwable th6) {
                 try {
                     TraceLoad.error("MadnessXEngine:5540", th6);
@@ -7787,14 +8087,18 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                         }
                                         str = "MadnessXEngine.InboxSeenScope.beforeHookedMethod";
                                     } else {
-                                        long jLastReadOf = MadnessXEngine.lastReadOf(strValueOf2, this.cl);
+                                        long jSentAtOf2 = MadnessXEngine.sentAtOf(strValueOf2, this.cl);
+                                        if (jSentAtOf2 <= 0) {
+                                            Long l2 = MadnessXEngine.sentSeen.get(strValueOf2);
+                                            jSentAtOf2 = l2 == null ? 0L : l2.longValue();
+                                        }
                                         int i3 = MadnessXEngine.inboxDump;
                                         MadnessXEngine.inboxDump = i3 + 1;
                                         if (i3 < 20) {
-                                            MadnessXEngine.RLog("INBOX seen sid=" + strValueOf2 + " status=" + objCallMethod + " epoch=" + jLastReadOf);
+                                            MadnessXEngine.RLog("INBOX seen sid=" + strValueOf2 + " status=" + objCallMethod + " epoch=" + jSentAtOf2);
                                         }
-                                        if (jLastReadOf > 0) {
-                                            MadnessXEngine.seenAt.set(Long.valueOf(jLastReadOf));
+                                        if (jSentAtOf2 > 0) {
+                                            MadnessXEngine.seenAt.set(Long.valueOf(jSentAtOf2));
                                             TraceLoad.end("MadnessXEngine.InboxSeenScope.beforeHookedMethod", jBegin);
                                             return;
                                         }
@@ -7839,7 +8143,9 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             long jBegin = TraceLoad.begin();
             try {
                 Long l = MadnessXEngine.seenAt.get();
-                if (l != null && MadnessXEngine.mtkClass != null && methodHookParam.args != null) {
+                if (l == null || MadnessXEngine.mtkClass == null || methodHookParam.args == null) {
+                    str = "MadnessXEngine.InboxSeenText.beforeHookedMethod";
+                } else {
                     int i2 = 0;
                     while (true) {
                         if (i2 >= methodHookParam.args.length) {
@@ -7853,9 +8159,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                         }
                         i2++;
                     }
-                    if (i2 < 0 || (i = i2 + 1) >= methodHookParam.args.length) {
-                        str2 = "MadnessXEngine.InboxSeenText.beforeHookedMethod";
-                    } else {
+                    if (i2 >= 0 && (i = i2 + 1) < methodHookParam.args.length) {
                         Object obj2 = methodHookParam.args[i];
                         if (l.longValue() < 0) {
                             if (!(obj2 instanceof CharSequence) || ((CharSequence) obj2).length() == 0) {
@@ -7867,11 +8171,13 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                 }
                                 str2 = "MadnessXEngine.InboxSeenText.beforeHookedMethod";
                             }
+                        } else if (!(obj2 instanceof CharSequence)) {
+                            str2 = "MadnessXEngine.InboxSeenText.beforeHookedMethod";
                         } else {
-                            if (obj2 instanceof CharSequence) {
+                            if (MadnessXEngine.relAgeAgrees((CharSequence) obj2, l.longValue())) {
                                 Object objCallStaticMethod2 = XposedHelpers.callStaticMethod(MadnessXEngine.mtkClass, "withReadTime", new Object[]{obj2, l});
                                 if (objCallStaticMethod2 instanceof CharSequence) {
-                                    methodHookParam.args[i2 + 1] = objCallStaticMethod2;
+                                    methodHookParam.args[i] = objCallStaticMethod2;
                                     int i3 = MadnessXEngine.inboxDump;
                                     MadnessXEngine.inboxDump = i3 + 1;
                                     if (i3 < 20) {
@@ -7880,20 +8186,25 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                 }
                                 return;
                             }
-                            str2 = "MadnessXEngine.InboxSeenText.beforeHookedMethod";
+                            int i4 = MadnessXEngine.inboxDump;
+                            MadnessXEngine.inboxDump = i4 + 1;
+                            if (i4 < 40) {
+                                MadnessXEngine.RLog("INBOX read time " + l + " disagrees with '" + obj2 + "' -> not shown");
+                            }
+                            str = "MadnessXEngine.InboxSeenText.beforeHookedMethod";
                         }
+                        TraceLoad.end(str2, jBegin);
                     }
-                    TraceLoad.end(str2, jBegin);
+                    str = "MadnessXEngine.InboxSeenText.beforeHookedMethod";
                 }
-                str = "MadnessXEngine.InboxSeenText.beforeHookedMethod";
                 str2 = str;
                 TraceLoad.end(str2, jBegin);
             } catch (Throwable th) {
                 try {
                     TraceLoad.error("MadnessXEngine:5649", th);
-                    int i4 = MadnessXEngine.inboxDump;
-                    MadnessXEngine.inboxDump = i4 + 1;
-                    if (i4 < 20) {
+                    int i5 = MadnessXEngine.inboxDump;
+                    MadnessXEngine.inboxDump = i5 + 1;
+                    if (i5 < 20) {
                         MadnessXEngine.RLog("INBOX text error=" + th);
                     }
                 } finally {
@@ -7938,7 +8249,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         @Override
         protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
             String str;
-            String strXnaxanhvd6df0abab_1;
+            String strReemugvfd6df0abab_1;
             String str2;
             int i;
             int i2;
@@ -7954,7 +8265,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     } else {
                         Object obj = methodHookParam.args[1];
                         if (obj == null) {
-                            str2 = "泊\uebc2\ueb99郎ॄ\uda91솙ꝁ艳꜍畸駔ﱉ큭⮯₍\ue00f\udd34փ徂⦏\uf7e4쌟楯䵤芄긬퐄抾\uf4d5Ⱖ魣ⓞ煖쉪쀟◧\uf4b6螰⳱녱\uf0b7\uf464";
+                            str2 = "\uf415\udd76좡\uf702䇰栋쯂奆꒟덢έԓ謲㋱톭⏥펄\ue763锬詣쐵쒐\uec7a탣뾰Ժ垐켌쨁쳙ᴸ\uf050⧪卂❀䪒\uf02a忚쨤−ꌼ\uf0b7\u0bc5";
                             i = -1810390054;
                             i2 = 2076983351;
                             i3 = 803057103;
@@ -7973,34 +8284,34 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                             MadnessXEngine.DbgLog("SLOTATTACH forced for " + XposedHelpers.callMethod(obj, "getUuid", new Object[0]));
                                         }
                                     } else {
-                                        str2 = "쒾\udaa9㴜䁔骳ࡐ㫈ᘬ뢁鑤ⱉ棱嚯Ӝ郴ู❌亅攮첡쫕鍜\udd0f씞\ue386⼞ဌ톚\ue734䚝빗䜬鳡\uf89b趚骀\udf0b˝⩀炂篟ᅾ㨑";
+                                        str2 = "棵釰꧓\uebe0⌂\uef6d\udfb2껿鳰챶통竂갎噻柦ཙ\uf312ᙞࢦꄈ༓柪㕙ῥ⿕\ue6f0ċ烛됨䀚ᝂ躟禘䫇㟢錄䯋馎뻮\uf740ᆒ⃤\uf835";
                                         i = -1810390406;
                                         i2 = 1640775735;
                                         i3 = 803063247;
                                     }
                                 } else {
-                                    str2 = "Ⲫꞓ\ue3a4췾⨅ࣥ鴟䵧䓻뾺䨕篶䴵襾쩙竸급\ueac5몠紤フƂѲꀦ졻얀础㞶贛鸇갯膠姺衈诞હ綆\uead2\ue3d6趀ꈴ\u2d76Ѳ";
+                                    str2 = "褕襶群버∸높괩鶧薨椀\u0a0d턄自픺\ue138\ue297携ꂓ햳㖻⭠졽こ庈⪳쾇ᷥ㟗\uf086쭶컭걓⇪⼍\uf836ўꙷ峀⪐➱ዀ紽쩾";
                                     i = -1810390310;
                                     i2 = 1808547895;
                                     i3 = 803073487;
                                 }
                                 return;
                             }
-                            str2 = "뒖Ʇ\ue2b3㐊䐢ꛠꌘ쁂Ꚉ\udd70\uef33濱篺ᥠ萆ꋘⱋ\udda3ᤁ\uef9c몥\u0ec7ᨲ\uf257✴蠒圇䂿桖\uda62᥆㎙菞ꆵ䥱炭䴯펩⊷Ḍ䠪\udbd6ꌒ";
+                            str2 = "茵ᓰ\uf505콢∹⽒\uf152\uddd7ᠭ菢\ue10eꑢ蔨\u038d뛞쩜\uf750\ue044\uf814쟘東㡃觫靁皅\ue3f6ọȆ픪䛨⠜ᨬ匸㶰\uf4d8씀\uf70e⚈鈎쵆妧ⵋ㝥";
                             i = -1810390342;
                             i2 = 1842102327;
                             i3 = 803075535;
                             i4 = 1925127543;
-                            strXnaxanhvd6df0abab_1 = xnaxanhvd6df0abab_1(str2, i, i2, i3, i4, 0);
+                            strReemugvfd6df0abab_1 = reemugvfd6df0abab_1(str2, i, i2, i3, i4, 0);
                         }
                         i4 = -1296097929;
-                        strXnaxanhvd6df0abab_1 = xnaxanhvd6df0abab_1(str2, i, i2, i3, i4, 0);
+                        strReemugvfd6df0abab_1 = reemugvfd6df0abab_1(str2, i, i2, i3, i4, 0);
                     }
-                    TraceLoad.end(strXnaxanhvd6df0abab_1, jBegin);
+                    TraceLoad.end(strReemugvfd6df0abab_1, jBegin);
                 }
                 str = "MadnessXEngine.InlineSlotAttach.afterHookedMethod";
-                strXnaxanhvd6df0abab_1 = str;
-                TraceLoad.end(strXnaxanhvd6df0abab_1, jBegin);
+                strReemugvfd6df0abab_1 = str;
+                TraceLoad.end(strReemugvfd6df0abab_1, jBegin);
             } catch (Throwable th2) {
                 try {
                     TraceLoad.error("MadnessXEngine:7087", th2);
@@ -8605,6 +8916,18 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static final class Lru<A, B extends A & Comparable<B>> extends LinkedHashMap {
+        Lru() {
+            super(64, 0.75f, true);
+        }
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, Boolean> entry) {
+            int i2 = size() > 64 ? 1 : 0;
+            return i2;
+        }
+    }
+
     static final class MadCrypt<A, B extends A & Comparable<B>> {
         static final String MARK = "\u2060\u200b\u2060";
 
@@ -8687,7 +9010,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         static SharedPreferences keyPrefs() {
             try {
-                return ((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 4);
+                return ((Context) MadnessXEngine.curApp()).getSharedPreferences("ttmod", 4);
             } catch (Throwable th) {
                 TraceLoad.error("MadnessXEngine:1043", th);
                 return MadnessXEngine.sp();
@@ -9085,22 +9408,23 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             int i;
             Field field5;
             Object obj2;
+            int i2 = 0;
             try {
                 synchronized (MadnessXEngine.nativeAuthorBound) {
                     objArr = MadnessXEngine.nativeAuthorBound.get(this.owner.get());
                 }
-                int i2 = (objArr == null || (obj2 = objArr[0]) == null || !MadnessXEngine.authorDateOn(obj2)) ? 0 : 1;
-                if (!z && this.mode == i2 && (i2 == 0 || this.applied)) {
+                int i3 = (objArr == null || (obj2 = objArr[0]) == null || !MadnessXEngine.authorDateOn(obj2)) ? 0 : 1;
+                if (!z && this.mode == i3 && (i3 == 0 || this.applied)) {
                     TextView textView5 = this.nativeView.get();
                     WeakReference<TextView> weakReference3 = this.above;
                     TextView textView6 = weakReference3 == null ? null : weakReference3.get();
                     WeakReference<View> weakReference4 = this.row;
                     View view = weakReference4 == null ? null : weakReference4.get();
-                    if (!((i2 != 1 || textView6 == null || textView5 == null || view == null || (textView5.getVisibility() == 8 && view.getParent() == textView6.getParent() && ((field5 = this.rowBelow) == null || field5.getInt(view.getLayoutParams()) == textView6.getId()))) ? false : true)) {
+                    if (!((i3 != 1 || textView6 == null || textView5 == null || view == null || (textView5.getVisibility() == 8 && view.getParent() == textView6.getParent() && ((field5 = this.rowBelow) == null || field5.getInt(view.getLayoutParams()) == textView6.getId()))) ? false : true)) {
                         return;
                     }
                 }
-                this.mode = i2;
+                this.mode = i3;
                 restore();
                 this.applied = true;
                 TextView textView7 = this.nativeView.get();
@@ -9119,6 +9443,12 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     Object objTryCall = MadnessXEngine.tryCall(obj3, "getCreateTime");
                     long jLongValue = objTryCall instanceof Number ? ((Number) objTryCall).longValue() * 1000 : 0L;
                     if (jLongValue <= 0) {
+                        return;
+                    }
+                    if (Boolean.TRUE.equals(MadnessXEngine.tryCall(obj3, "getIsTikTokStory"))) {
+                        textView7.setText(MadnessXEngine.videoTimeLabel(textView7, MadnessXEngine.fmtVideoDate(jLongValue)));
+                        textView7.setVisibility(0);
+                        this.applied = true;
                         return;
                     }
                     if ((textView7.getParent() instanceof View) && (((View) textView7.getParent()).getParent() instanceof ViewGroup)) {
@@ -9145,11 +9475,10 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                         }
                                         if (parent instanceof LinearLayout) {
                                             textView7.setText(MadnessXEngine.videoTimeLabel(textView7, MadnessXEngine.fmtVideoDate(jLongValue)));
-                                            textView7.setVisibility(0);
                                         } else {
                                             textView7.setText(MadnessXEngine.videoTimeLabel(textView7, MadnessXEngine.fmtVideoDate(jLongValue)));
-                                            textView7.setVisibility(0);
                                         }
+                                        textView7.setVisibility(i2);
                                         this.applied = true;
                                         return;
                                     }
@@ -9236,7 +9565,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                     textView4.setShadowLayer(textView7.getShadowRadius(), textView7.getShadowDx(), textView7.getShadowDy(), textView7.getShadowColor());
                                     MadnessXEngine.glassBehind(textView4);
                                     if (textView4.getTag(2138967348) != null) {
-                                        textView4.setTextColor(-15329245);
+                                        textView4.setTextColor(-419430401);
                                         textView4.setShadowLayer(0.0f, 0.0f, 0.0f, 0);
                                     }
                                     textView4.setText(MadnessXEngine.videoTimeLabel(textView4, MadnessXEngine.fmtVideoDate(jLongValue)));
@@ -9258,7 +9587,6 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                 }
                                 if ((parent instanceof LinearLayout) || ((LinearLayout) parent).getOrientation() != 1) {
                                     textView7.setText(MadnessXEngine.videoTimeLabel(textView7, MadnessXEngine.fmtVideoDate(jLongValue)));
-                                    textView7.setVisibility(0);
                                 } else {
                                     LinearLayout linearLayout = (LinearLayout) parent;
                                     if (textView == null || textView.getParent() != linearLayout) {
@@ -9276,13 +9604,14 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                     textView2.setShadowLayer(textView7.getShadowRadius(), textView7.getShadowDx(), textView7.getShadowDy(), textView7.getShadowColor());
                                     MadnessXEngine.glassBehind(textView2);
                                     if (textView2.getTag(2138967348) != null) {
-                                        textView2.setTextColor(-15329245);
+                                        textView2.setTextColor(-419430401);
                                         textView2.setShadowLayer(0.0f, 0.0f, 0.0f, 0);
                                     }
                                     textView2.setText(MadnessXEngine.videoTimeLabel(textView2, MadnessXEngine.fmtVideoDate(jLongValue)));
                                     textView2.setVisibility(0);
-                                    textView7.setVisibility(8);
+                                    i2 = 8;
                                 }
+                                textView7.setVisibility(i2);
                                 this.applied = true;
                                 return;
                             }
@@ -9347,7 +9676,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                         textView4.setShadowLayer(textView7.getShadowRadius(), textView7.getShadowDx(), textView7.getShadowDy(), textView7.getShadowColor());
                         MadnessXEngine.glassBehind(textView4);
                         if (textView4.getTag(2138967348) != null) {
-                            textView4.setTextColor(-15329245);
+                            textView4.setTextColor(-419430401);
                             textView4.setShadowLayer(0.0f, 0.0f, 0.0f, 0);
                         }
                         textView4.setText(MadnessXEngine.videoTimeLabel(textView4, MadnessXEngine.fmtVideoDate(jLongValue)));
@@ -9647,6 +9976,64 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             } catch (Throwable th) {
                 TraceLoad.error("MadnessXEngine:NativeCommentDateFormat", th);
             }
+        }
+    }
+
+    static final class NativeGlassPill extends Drawable<NativeGlassPill[][][]> {
+        final Paint fill = new Paint(1);
+        final Paint edge = new Paint(1);
+        final RectF r = new RectF();
+        int shaderH = -1;
+
+        NativeGlassPill(Context context) {
+            int color = 1711276032;
+            try {
+                TypedValue typedValue = new TypedValue();
+                color = context.getTheme().resolveAttribute(MadnessXEngine.GLASS_FILL_ATTR, typedValue, true) ? typedValue.resourceId != 0 ? context.getResources().getColor(typedValue.resourceId, context.getTheme()) : typedValue.data : 1711276032;
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:glassFill", th);
+            }
+            this.fill.setStyle(Paint.Style.FILL);
+            this.fill.setColor(color);
+            this.edge.setStyle(Paint.Style.STROKE);
+            this.edge.setStrokeWidth(Math.max(1.0f, context.getResources().getDisplayMetrics().density * 0.5f));
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            float fWidth = bounds.width();
+            float fHeight = bounds.height();
+            if (fWidth <= 0.0f || fHeight <= 0.0f) {
+                return;
+            }
+            float fAvatarRoundPct = (fHeight / 2.0f) * (MadnessXEngine.roundGlobalOn() ? MadnessXEngine.avatarRoundPct() / 100.0f : 1.0f);
+            this.r.set(bounds.left, bounds.top, bounds.right, bounds.bottom);
+            canvas.drawRoundRect(this.r, fAvatarRoundPct, fAvatarRoundPct, this.fill);
+            if (this.shaderH != bounds.height()) {
+                this.shaderH = bounds.height();
+                this.edge.setShader(new LinearGradient(0.0f, bounds.top, 0.0f, bounds.bottom, new int[]{Color.argb(Math.round(130.05f), 255, 255, 255), Color.argb(Math.round(38.25f), 255, 255, 255)}, (float[]) null, Shader.TileMode.CLAMP));
+            }
+            float strokeWidth = this.edge.getStrokeWidth() / 2.0f;
+            this.r.inset(strokeWidth, strokeWidth);
+            float f = fAvatarRoundPct - strokeWidth;
+            canvas.drawRoundRect(this.r, f, f, this.edge);
+        }
+
+        @Override
+        public int getOpacity() {
+            return -3;
+        }
+
+        @Override
+        public void setAlpha(int i) {
+            this.fill.setAlpha(i);
+            this.edge.setAlpha(i);
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+            this.fill.setColorFilter(colorFilter);
         }
     }
 
@@ -10035,6 +10422,44 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
 
         @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            Object objBlkCloneRetry;
+            if (this.enqueue || MadnessXEngine.BLK_RETRY || !MadnessXEngine.prefEq("blocked_view", "1")) {
+                return;
+            }
+            try {
+                Object objCallMethod = XposedHelpers.callMethod(methodHookParam.thisObject, "request", new Object[0]);
+                if (objCallMethod == null) {
+                    return;
+                }
+                Object objCallMethod2 = XposedHelpers.callMethod(objCallMethod, "getUrl", new Object[0]);
+                String string = objCallMethod2 == null ? "" : objCallMethod2.toString();
+                boolean zBlkProfileUrl = MadnessXEngine.blkProfileUrl(string);
+                boolean zBlkListUrl = MadnessXEngine.blkListUrl(string);
+                if (zBlkProfileUrl || zBlkListUrl) {
+                    if (zBlkProfileUrl) {
+                        if (MadnessXEngine.responseHasUser(methodHookParam.getResult())) {
+                            return;
+                        } else {
+                            MadnessXEngine.blkRemember(string);
+                        }
+                    } else if (!MadnessXEngine.blkListForBlockedUid(string)) {
+                        return;
+                    }
+                    if (MadnessXEngine.otherAccount(MadnessXEngine.uriParam(string, "user_id")) == null || (objBlkCloneRetry = MadnessXEngine.blkCloneRetry(methodHookParam)) == null) {
+                        return;
+                    }
+                    methodHookParam.setResult(objBlkCloneRetry);
+                    if (zBlkProfileUrl) {
+                        MadnessXEngine.blkToast(MadnessXEngine.uriParam(string, "user_id"));
+                    }
+                }
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:NetBlock.profileRetry", th);
+            }
+        }
+
+        @Override
         protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
             Object objCallMethod;
             String str;
@@ -10164,51 +10589,6 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     TraceLoad.error("MadnessXEngine:5412", th);
                 } finally {
                     TraceLoad.end("MadnessXEngine.NoSecureSurface.beforeHookedMethod", jBegin);
-                }
-            }
-        }
-    }
-
-    static final class NoShrink<Z> extends BaseHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
-        NoShrink() {
-        }
-
-        @Override
-        protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
-            String str;
-            String str2;
-            String str3;
-            long jBegin = TraceLoad.begin();
-            try {
-                if (MadnessXEngine.cmtOpen) {
-                    if (methodHookParam.args != null && methodHookParam.args.length != 0 && (methodHookParam.args[0] instanceof Number)) {
-                        if (((Number) methodHookParam.args[0]).floatValue() < 0.999f && (methodHookParam.thisObject instanceof View)) {
-                            View view = (View) methodHookParam.thisObject;
-                            int width = view.getWidth();
-                            int height = view.getHeight();
-                            DisplayMetrics displayMetrics = view.getResources().getDisplayMetrics();
-                            if (width < displayMetrics.widthPixels * 0.8f || height < displayMetrics.heightPixels * 0.8f) {
-                                str = "MadnessXEngine.NoShrink.beforeHookedMethod";
-                            } else {
-                                methodHookParam.args[0] = Float.valueOf(1.0f);
-                            }
-                        } else {
-                            str3 = "MadnessXEngine.NoShrink.beforeHookedMethod";
-                        }
-                        return;
-                    }
-                    str = "MadnessXEngine.NoShrink.beforeHookedMethod";
-                    str2 = str;
-                    TraceLoad.end(str2, jBegin);
-                }
-                str3 = "MadnessXEngine.NoShrink.beforeHookedMethod";
-                str2 = str3;
-                TraceLoad.end(str2, jBegin);
-            } catch (Throwable th) {
-                try {
-                    TraceLoad.error("MadnessXEngine:6346", th);
-                } finally {
-                    TraceLoad.end("MadnessXEngine.NoShrink.beforeHookedMethod", jBegin);
                 }
             }
         }
@@ -10659,6 +11039,36 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static final class OutlierFollow<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> implements View.OnLayoutChangeListener {
+        final WeakReference<View> h;
+
+        OutlierFollow(View view) {
+            this.h = new WeakReference<>(view);
+        }
+
+        @Override
+        public void onLayoutChange(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
+            long jBegin = TraceLoad.begin();
+            try {
+                onLayoutChange0(view, i, i2, i3, i4, i5, i6, i7, i8);
+            } finally {
+                TraceLoad.end("ls OutlierFollow.onLayoutChange", jBegin);
+            }
+        }
+
+        void onLayoutChange0(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
+            View view2 = this.h.get();
+            if (view2 == null || view2.getParent() == null) {
+                view.removeOnLayoutChangeListener(this);
+                return;
+            }
+            if (view.getWidth() > 0 && view.getWidth() != view2.getWidth()) {
+                view2.post(new ReLayout(view2));
+            }
+            view2.invalidate();
+        }
+    }
+
     static final class OutlierMark<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> implements Runnable {
         WeakReference<View> avatar;
         WeakReference<Object> aweme;
@@ -10673,6 +11083,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         void apply(Object obj, Object obj2) {
             float width;
             float f;
+            OutlierView outlierView;
+            LinearLayout.LayoutParams layoutParams;
             try {
                 this.owner = new WeakReference<>(obj);
                 this.aweme = new WeakReference<>(obj2);
@@ -10715,7 +11127,10 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                 view2 = weakReference.get();
                             }
                             if (this.badge == null || !str.equals(this.shown) || view2 == null || view2.getParent() != linearLayout) {
-                                clear();
+                                boolean z = (view2 instanceof OutlierView) && view2.getParent() == linearLayout;
+                                if (!z) {
+                                    clear();
+                                }
                                 if (view.getWidth() > 0) {
                                     width = view.getWidth();
                                     f = 0.78f;
@@ -10727,11 +11142,29 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                 if (!(objCallStaticMethod instanceof Drawable)) {
                                     return;
                                 }
-                                this.badge = (Drawable) objCallStaticMethod;
+                                Drawable drawable = (Drawable) objCallStaticMethod;
+                                this.badge = drawable;
                                 this.shown = str;
-                                OutlierView outlierView = new OutlierView(view.getContext(), this.badge, view);
-                                this.host = new WeakReference<>(outlierView);
-                                linearLayout.addView(outlierView, linearLayout.indexOfChild(view3), new LinearLayout.LayoutParams(-1, -2));
+                                if (z) {
+                                    outlierView = (OutlierView) view2;
+                                    outlierView.setBadge(drawable);
+                                } else {
+                                    outlierView = new OutlierView(view.getContext(), this.badge, view, view3);
+                                    this.host = new WeakReference<>(outlierView);
+                                    view3.addOnLayoutChangeListener(new OutlierFollow(outlierView));
+                                    ViewGroup.LayoutParams layoutParams2 = view3.getLayoutParams();
+                                    if (layoutParams2 instanceof LinearLayout.LayoutParams) {
+                                        layoutParams = new LinearLayout.LayoutParams((LinearLayout.LayoutParams) layoutParams2);
+                                    } else {
+                                        layoutParams = layoutParams2 instanceof ViewGroup.MarginLayoutParams ? new LinearLayout.LayoutParams((ViewGroup.MarginLayoutParams) layoutParams2) : new LinearLayout.LayoutParams(-2, -2);
+                                    }
+                                    layoutParams.width = -2;
+                                    layoutParams.height = -2;
+                                    layoutParams.weight = 0.0f;
+                                    layoutParams.topMargin = 0;
+                                    layoutParams.bottomMargin = 0;
+                                    linearLayout.addView(outlierView, linearLayout.indexOfChild(view3), layoutParams);
+                                }
                                 if (strOutlierLabel != null) {
                                     this.badge.setLevel(0);
                                     ValueAnimator valueAnimatorOfInt = ValueAnimator.ofInt(0, 10000);
@@ -10789,27 +11222,33 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static final class OutlierView extends View<? extends OutlierView> {
         final WeakReference<View> av;
-        final Drawable d;
+        Drawable d;
         final int gap;
+        final WeakReference<View> slotRef;
 
-        OutlierView(Context context, Drawable drawable, View view) {
+        OutlierView(Context context, Drawable drawable, View view, View view2) {
             super(context);
             this.d = drawable;
             this.av = new WeakReference<>(view);
+            this.slotRef = new WeakReference<>(view2);
             this.gap = Math.round(context.getResources().getDisplayMetrics().density * 6.0f);
             drawable.setCallback(this);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            View view = this.av.get();
             float width = getWidth() / 2.0f;
-            if (view != null && view.getWidth() > 0) {
-                int[] iArr = new int[2];
-                int[] iArr2 = new int[2];
-                view.getLocationInWindow(iArr);
-                getLocationInWindow(iArr2);
-                width = (iArr[0] - iArr2[0]) + (view.getWidth() / 2.0f);
+            View view = this.av.get();
+            View view2 = this.slotRef.get();
+            if (view != null && view2 != null && view2.getParent() == getParent() && view.getWidth() > 0) {
+                int width2 = view.getWidth() / 2;
+                while (view != null && view != view2) {
+                    width2 += view.getLeft();
+                    view = view.getParent() instanceof View ? (View) view.getParent() : null;
+                }
+                if (view == view2) {
+                    width = (view2.getLeft() - getLeft()) + width2;
+                }
             }
             int intrinsicWidth = this.d.getIntrinsicWidth();
             int intrinsicHeight = this.d.getIntrinsicHeight();
@@ -10820,7 +11259,22 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         protected void onMeasure(int i, int i2) {
-            setMeasuredDimension(View.MeasureSpec.getSize(i), this.d.getIntrinsicHeight() + this.gap);
+            View view = this.slotRef.get();
+            setMeasuredDimension((view == null || view.getMeasuredWidth() <= 0) ? this.d.getIntrinsicWidth() : view.getMeasuredWidth(), this.d.getIntrinsicHeight() + this.gap);
+        }
+
+        void setBadge(Drawable drawable) {
+            boolean z = (this.d != null && drawable.getIntrinsicHeight() == this.d.getIntrinsicHeight() && drawable.getIntrinsicWidth() == this.d.getIntrinsicWidth()) ? false : true;
+            Drawable drawable2 = this.d;
+            if (drawable2 != null) {
+                drawable2.setCallback(null);
+            }
+            this.d = drawable;
+            drawable.setCallback(this);
+            if (z) {
+                requestLayout();
+            }
+            invalidate();
         }
 
         @Override
@@ -11703,6 +12157,9 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     view.addOnAttachStateChangeListener(profileMirrorApply2);
                     view.addOnLayoutChangeListener(profileMirrorApply2);
                     MadnessXEngine.registerProfileApply(profileMirrorApply2);
+                    if (view.isAttachedToWindow()) {
+                        profileMirrorApply2.watchFrames();
+                    }
                     profileMirrorApply2.schedule();
                 }
             } catch (Throwable th) {
@@ -11725,6 +12182,49 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         void restore() {
             this.parent.setClipChildren(this.children);
             this.parent.setClipToPadding(this.padding);
+        }
+    }
+
+    static final class ProfileCookieSwap<Z> extends BaseHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
+        ProfileCookieSwap() {
+        }
+
+        @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            String[] strArrOtherAccount;
+            try {
+                if (MadnessXEngine.BLK_RETRY && methodHookParam.args != null && methodHookParam.args.length != 0 && methodHookParam.args[0] != null) {
+                    String string = methodHookParam.args[0].toString();
+                    if (MadnessXEngine.blkSwapUrl(string) && (strArrOtherAccount = MadnessXEngine.otherAccount(MadnessXEngine.uriParam(string, "user_id"))) != null) {
+                        Object result = methodHookParam.getResult();
+                        if (result instanceof Map) {
+                            Map map = (Map) result;
+                            HashMap map2 = new HashMap(map);
+                            boolean z = false;
+                            for (Map.Entry entry : map.entrySet()) {
+                                String str = (String) entry.getKey();
+                                if (str != null && entry.getValue() != null) {
+                                    String lowerCase = str.toLowerCase();
+                                    if (lowerCase.equals("cookie") || lowerCase.equals("cookie2") || lowerCase.equals("x-ss-cookie")) {
+                                        ArrayList arrayList = new ArrayList();
+                                        Iterator it = ((List) entry.getValue()).iterator();
+                                        while (it.hasNext()) {
+                                            arrayList.add(MadnessXEngine.swapSession((String) it.next(), strArrOtherAccount[0], strArrOtherAccount[1]));
+                                        }
+                                        map2.put(str, arrayList);
+                                        z = true;
+                                    }
+                                }
+                            }
+                            if (z) {
+                                methodHookParam.setResult(map2);
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:ProfileCookieSwap", th);
+            }
         }
     }
 
@@ -11849,12 +12349,14 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         View listenedHost;
         final boolean mine;
         ProfileSnapPosted pendingSnap;
+        ViewTreeObserver preObs;
         final View root;
         ProfileRowState rowState;
         boolean snapPending;
         int lastMode = -9;
         int dumpedMode = -9;
         final ArrayList<ProfileAvatarClip> avatarClips = new ArrayList<>();
+        boolean dirty = true;
 
         ProfileMirrorApply(View view, View view2, boolean z) {
             this.root = view;
@@ -12085,14 +12587,45 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public void onLayoutChange(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
+            long jBegin = TraceLoad.begin();
+            try {
+                onLayoutChange0(view, i, i2, i3, i4, i5, i6, i7, i8);
+            } finally {
+                TraceLoad.end("ls ProfileMirrorApply.onLayoutChange", jBegin);
+            }
+        }
+
+        void onLayoutChange0(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
             if (i == i5 && i3 == i7 && i2 == i6 && i4 == i8) {
                 return;
             }
+            this.dirty = true;
             schedule();
         }
 
         @Override
         public boolean onPreDraw() {
+            long jBegin = TraceLoad.begin();
+            try {
+                boolean zOnPreDraw0 = onPreDraw0();
+                TraceLoad.end("ls ProfileMirrorApply.onPreDraw", jBegin);
+                return zOnPreDraw0;
+            } catch (Throwable th) {
+                TraceLoad.end("ls ProfileMirrorApply.onPreDraw", jBegin);
+                throw th;
+            }
+        }
+
+        boolean onPreDraw0() {
+            ProfileRowState profileRowState;
+            if (this.dirty) {
+                this.dirty = false;
+                float translationX = this.avatar.getTranslationX();
+                ProfileRowState profileRowState2 = this.rowState;
+                int layoutDirection = profileRowState2 != null ? profileRowState2.row.getLayoutDirection() : -1;
+                run();
+                return Math.abs(this.avatar.getTranslationX() - translationX) <= 0.5f && ((profileRowState = this.rowState) == null || profileRowState.row.getLayoutDirection() == layoutDirection);
+            }
             long jUptimeMillis = SystemClock.uptimeMillis();
             if (jUptimeMillis - this.checkAt > 400) {
                 this.checkAt = jUptimeMillis;
@@ -12101,17 +12634,20 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     run();
                 }
             }
-            return 1570263393 * (-1828973919);
+            return true;
         }
 
         @Override
         public void onViewAttachedToWindow(View view) {
             MadnessXEngine.registerProfileApply(this);
+            this.dirty = true;
+            watchFrames();
             schedule();
         }
 
         @Override
         public void onViewDetachedFromWindow(View view) {
+            unwatchFrames();
             detach();
         }
 
@@ -12141,21 +12677,21 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             if (i != 0) {
                 fMin = i == 1 ? width / 2.0f : width - fMin;
             }
-            float translationX = ((this.avatarShifted ? this.avatarBaseTranslation : this.avatar.getTranslationX()) + (paddingLeft + fMin)) - left;
-            if (Math.abs(this.avatar.getTranslationX() - translationX) <= 0.5f) {
+            float fMax = Math.max(-left, Math.min((view.getWidth() - this.avatar.getWidth()) - left, ((this.avatarShifted ? this.avatarBaseTranslation : this.avatar.getTranslationX()) + (paddingLeft + fMin)) - left));
+            if (Math.abs(this.avatar.getTranslationX() - fMax) <= 0.5f) {
                 return;
             }
             if (!this.avatarShifted) {
                 this.avatarBaseTranslation = this.avatar.getTranslationX();
                 this.avatarShifted = true;
-                for (ViewParent parent2 = this.avatar.getParent(); (parent2 instanceof ViewGroup) && parent2 != view; parent2 = parent2.getParent()) {
+                for (ViewParent parent2 = this.avatar.getParent(); (parent2 instanceof ViewGroup) && parent2 != view.getParent(); parent2 = parent2.getParent()) {
                     ProfileAvatarClip profileAvatarClip = new ProfileAvatarClip((ViewGroup) parent2);
                     this.avatarClips.add(profileAvatarClip);
                     profileAvatarClip.parent.setClipChildren(false);
                     profileAvatarClip.parent.setClipToPadding(false);
                 }
             }
-            this.avatar.setTranslationX(translationX);
+            this.avatar.setTranslationX(fMax);
         }
 
         void release() {
@@ -12272,6 +12808,23 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                 return;
             }
             this.applyPending = false;
+        }
+
+        void unwatchFrames() {
+            ViewTreeObserver viewTreeObserver = this.preObs;
+            if (viewTreeObserver != null && viewTreeObserver.isAlive()) {
+                this.preObs.removeOnPreDrawListener(this);
+            }
+            this.preObs = null;
+        }
+
+        void watchFrames() {
+            ViewTreeObserver viewTreeObserver = this.preObs;
+            if (viewTreeObserver == null || !viewTreeObserver.isAlive()) {
+                ViewTreeObserver viewTreeObserver2 = this.avatar.getViewTreeObserver();
+                this.preObs = viewTreeObserver2;
+                viewTreeObserver2.addOnPreDrawListener(this);
+            }
         }
     }
 
@@ -12417,6 +12970,15 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public void onLayoutChange(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
+            long jBegin = TraceLoad.begin();
+            try {
+                onLayoutChange0(view, i, i2, i3, i4, i5, i6, i7, i8);
+            } finally {
+                TraceLoad.end("ls ProfilePartAlignment.onLayoutChange", jBegin);
+            }
+        }
+
+        void onLayoutChange0(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
             refresh();
         }
 
@@ -12968,6 +13530,35 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static final class ProfileTokenStrip<Z> extends BaseHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
+        ProfileTokenStrip() {
+        }
+
+        @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            Object result;
+            try {
+                if (!MadnessXEngine.BLK_RETRY || methodHookParam.args == null || methodHookParam.args.length == 0 || methodHookParam.args[0] == null || !MadnessXEngine.blkSwapUrl(methodHookParam.args[0].toString()) || (result = methodHookParam.getResult()) == null) {
+                    return;
+                }
+                Object objectField = XposedHelpers.getObjectField(result, "LIZ");
+                if (objectField instanceof Map) {
+                    Map map = (Map) objectField;
+                    map.size();
+                    Iterator it = map.keySet().iterator();
+                    while (it.hasNext()) {
+                        Object next = it.next();
+                        if (next != null && next.toString().toLowerCase().contains("token")) {
+                            it.remove();
+                        }
+                    }
+                }
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:ProfileTokenStrip", th);
+            }
+        }
+    }
+
     static final class ReLayout<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> implements Runnable {
         final View v;
 
@@ -13225,7 +13816,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             int i3;
             int i4;
             int i5;
-            String strXnaxanhvdd6ee3d0f_1;
+            String strReemugvfdd6ee3d0f_1;
             boolean zEquals;
             String str2;
             long jBegin = TraceLoad.begin();
@@ -13261,13 +13852,13 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                                 }
                                                 return;
                                             }
-                                            str = "뭈㣠蝧䶪ꇝຠꏟ㶇ݺ뫩\ue14e퓉䖠\udd68㖳ཌྷ\uee92䆺\ue17d緪䉾ꜘ\uf75a耨褝⣿崚\u193cꔮᘝഩ꽺ឍ봨\uf18c䜮請辴鎽㬣᎒莬磱Ꙑ鎁";
+                                            str = "莓\uf71d⠁摯圬㧠ꮙ⬭⁸䶔椱手oⳣ컔ὑן\ueac3셚㚄붅߸誦꿳蛙⺇ꎨ\ue25a㒷䉉ḼŦ⎾옼혁\ue079⩎୰間\uda7a層胸봚ᩖ屸";
                                             i2 = 1314442216;
                                             i3 = -121474590;
                                             i4 = 473859119;
                                             i5 = 893375226;
                                         } else {
-                                            str = "﹈쓁蝉㦶瑰匪ꚙ遘7㸔\uf26f뷬躏㴺ꛭ嗢裥궆⒤硝艉욀뉲﹠\uebea⣈\ue5b5ꬊ\ue7bc鬋\udfd8ጴ\ue551ᱵ\ue7b4资腿㊡趖坍튩㈚ꣵ莕\ue226";
+                                            str = "螓팎䘍\uddad诃犞煇\udcdf㉰ǋ㷬뒬\uedd8㵠\u0e63ࣈ앭퉊㛣⤅쥯퀂媨끝찒젛\ue6e2ꛮ毤酒\u2d99桑몘敱軏⢕し湄䳛坚ᾱㆰ\udf26㟸꼔";
                                             i2 = 1314442056;
                                             i3 = -222137886;
                                             i4 = 473869359;
@@ -13294,24 +13885,24 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                 TraceLoad.end("MadnessXEngine.ReadSlotEverywhere.afterHookedMethod", jBegin);
                             }
                         }
-                        str = "\ue205\udb93愐짴@ꊷ鵀쏷蓷\ud9bb돮쁸\u2e6d믺叕eᬲ䍷霖悷\u0ec5倅䯜䜨릺旔팠깛ᶲຒ鐱坂쵾멄뜆喎웠嚛\uf69cᇶ\uf5d8䡑\u20cf裯鴪";
+                        str = "잖脟佫㯾ኅㄧ\ue6bfꦟ䍤쾱⪶设ᜄ仯编鸿㎗\ue1a3縒塀ﭚᑂ盵Ꙏ暍昽Ĥ㭅♑픚\ue0a1舄\uf08c紒킑\uf678즞膭꯭墬〥\uea47焦揯폸";
                         i2 = 1314441416;
                         i3 = -893226526;
                         i4 = 473844783;
-                        strXnaxanhvdd6ee3d0f_1 = xnaxanhvdd6ee3d0f_1(str, i2, i3, i4, i5, 0);
-                        TraceLoad.end(strXnaxanhvdd6ee3d0f_1, jBegin);
+                        strReemugvfdd6ee3d0f_1 = reemugvfdd6ee3d0f_1(str, i2, i3, i4, i5, 0);
+                        TraceLoad.end(strReemugvfdd6ee3d0f_1, jBegin);
                     }
                     str2 = "MadnessXEngine.ReadSlotEverywhere.afterHookedMethod";
-                    strXnaxanhvdd6ee3d0f_1 = str2;
-                    TraceLoad.end(strXnaxanhvdd6ee3d0f_1, jBegin);
+                    strReemugvfdd6ee3d0f_1 = str2;
+                    TraceLoad.end(strReemugvfdd6ee3d0f_1, jBegin);
                 }
-                str = "怅憕ଈ拯롴暘\ue4d2剮ꋭ\udb8bﭸ\uf0f0\ud886턐졣ꕟ럙\u0fdd뛫ꘐ弙객谤㔵\ue05cᡉ廳\uf672ᄤ쁔᠗䶶\uf113\uf5c8厲\ue65eₙ돼쐡臿\ufaf5愱խꈈ䤑";
+                str = "쾖蘭呢팘拾唆폊烎\ue4eaۤ翟౺룯\uef4d\uef2c兴眨㜳\ueeee蝏묨鿌畚높\ue9a6့൶䳜勞悐쫕폊㕗□ﭷ쑑痮怊\ue040䛜\uded5䂮畺趔ﱮ";
                 i2 = 1314441352;
                 i3 = -826117662;
                 i4 = 473848879;
                 i5 = 1967117048;
-                strXnaxanhvdd6ee3d0f_1 = xnaxanhvdd6ee3d0f_1(str, i2, i3, i4, i5, 0);
-                TraceLoad.end(strXnaxanhvdd6ee3d0f_1, jBegin);
+                strReemugvfdd6ee3d0f_1 = reemugvfdd6ee3d0f_1(str, i2, i3, i4, i5, 0);
+                TraceLoad.end(strReemugvfdd6ee3d0f_1, jBegin);
             } catch (Throwable th3) {
                 th = th3;
             }
@@ -13713,6 +14304,25 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static final class RecallMsgType extends BaseHook<? extends RecallMsgType> {
+        RecallMsgType() {
+        }
+
+        @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            String strDelRec;
+            int iOptInt;
+            try {
+                if (!(methodHookParam.getResult() instanceof Integer) || MadnessXEngine.DELMSGS.isEmpty() || !MadnessXEngine.saveDeletedOn() || (strDelRec = MadnessXEngine.delRec(methodHookParam.thisObject)) == null || (iOptInt = new JSONObject(strDelRec).optInt("mt", 0)) <= 0 || iOptInt == ((Integer) methodHookParam.getResult()).intValue()) {
+                    return;
+                }
+                methodHookParam.setResult(Integer.valueOf(iOptInt));
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:RecallMsgType", th);
+            }
+        }
+    }
+
     static final class RecallUpdaterLog extends BaseHook<? extends RecallUpdaterLog> {
         RecallUpdaterLog() {
         }
@@ -13736,54 +14346,6 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     TraceLoad.error("MadnessXEngine:5958", th);
                 } finally {
                     TraceLoad.end("MadnessXEngine.RecallUpdaterLog.beforeHookedMethod", jBegin);
-                }
-            }
-        }
-    }
-
-    static final class RecolorVerify<T extends RecolorVerify<T>> extends BaseHook<RecolorVerify<T>> {
-        RecolorVerify() {
-        }
-
-        @Override
-        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
-            String str;
-            long jBegin = TraceLoad.begin();
-            try {
-                Object obj = null;
-                Object obj2 = (methodHookParam.args == null || methodHookParam.args.length <= 1) ? null : methodHookParam.args[1];
-                Object obj3 = (methodHookParam.args == null || methodHookParam.args.length <= 2) ? null : methodHookParam.args[2];
-                if (MadnessXEngine.ljiLog < 6) {
-                    MadnessXEngine.ljiLog++;
-                    MadnessXEngine.MDbg("MadnessXEngine LJI cv=" + obj2 + " ev=" + obj3);
-                }
-                if ("Madness".equals(obj2) || "Madness".equals(obj3)) {
-                    if (methodHookParam.args != null && methodHookParam.args.length > 3) {
-                        obj = methodHookParam.args[3];
-                    }
-                    if (obj instanceof TextView) {
-                        boolean z = false;
-                        for (Drawable drawable : ((TextView) obj).getCompoundDrawablesRelative()) {
-                            if (drawable != null) {
-                                drawable.mutate().setColorFilter(MadnessXEngine.hueRotate(160.0f));
-                                z = true;
-                            }
-                        }
-                        if (z) {
-                            MadnessXEngine.MDbg("MadnessXEngine: recolored verify (hue) ");
-                        }
-                    } else {
-                        str = "MadnessXEngine.RecolorVerify.afterHookedMethod";
-                    }
-                    return;
-                }
-                str = "MadnessXEngine.RecolorVerify.afterHookedMethod";
-                TraceLoad.end(str, jBegin);
-            } catch (Throwable th) {
-                try {
-                    TraceLoad.error("MadnessXEngine:6507", th);
-                } finally {
-                    TraceLoad.end("MadnessXEngine.RecolorVerify.afterHookedMethod", jBegin);
                 }
             }
         }
@@ -13886,6 +14448,15 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public void onLayoutChange(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
+            long jBegin = TraceLoad.begin();
+            try {
+                onLayoutChange0(view, i, i2, i3, i4, i5, i6, i7, i8);
+            } finally {
+                TraceLoad.end("ls RepostBarStyle.onLayoutChange", jBegin);
+            }
+        }
+
+        void onLayoutChange0(View view, int i, int i2, int i3, int i4, int i5, int i6, int i7, int i8) {
             apply();
         }
     }
@@ -14254,6 +14825,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             int iAvatarRoundPct;
             RectF rectF;
             Object obj;
+            Paint paint;
+            float fFloatValue;
             int[] iArr = MadnessXEngine.ringDrawing.get();
             if (iArr == null || iArr[0] <= 0 || (iAvatarRoundPct = MadnessXEngine.avatarRoundPct()) >= 100) {
                 return;
@@ -14261,39 +14834,79 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             try {
                 Object[] objArr = methodHookParam.args;
                 Canvas canvas = (Canvas) methodHookParam.thisObject;
-                if ("drawCircle".equals(methodHookParam.method.getName())) {
-                    if (objArr.length != 4) {
-                        return;
-                    }
-                    float fFloatValue = ((Float) objArr[0]).floatValue();
-                    float fFloatValue2 = ((Float) objArr[1]).floatValue();
-                    float fFloatValue3 = ((Float) objArr[2]).floatValue();
-                    rectF = new RectF(fFloatValue - fFloatValue3, fFloatValue2 - fFloatValue3, fFloatValue + fFloatValue3, fFloatValue2 + fFloatValue3);
-                    obj = objArr[3];
-                } else if (objArr.length == 5 && (objArr[0] instanceof RectF)) {
-                    if (Math.abs(((Float) objArr[2]).floatValue()) < 359.0f) {
-                        return;
-                    }
-                    rectF = (RectF) objArr[0];
-                    obj = objArr[4];
-                } else {
-                    if (objArr.length != 8 || Math.abs(((Float) objArr[5]).floatValue()) < 359.0f) {
-                        return;
-                    }
-                    rectF = new RectF(((Float) objArr[0]).floatValue(), ((Float) objArr[1]).floatValue(), ((Float) objArr[2]).floatValue(), ((Float) objArr[3]).floatValue());
-                    obj = objArr[7];
-                }
-                Paint paint = (Paint) obj;
-                float fMin = ((Math.min(rectF.width(), rectF.height()) / 2.0f) * iAvatarRoundPct) / 100.0f;
-                iArr[0] = iArr[0] - 1;
+                String name = methodHookParam.method.getName();
                 try {
+                    if ("drawCircle".equals(name)) {
+                        if (objArr.length != 4) {
+                            return;
+                        }
+                        float fFloatValue2 = ((Float) objArr[0]).floatValue();
+                        float fFloatValue3 = ((Float) objArr[1]).floatValue();
+                        float fFloatValue4 = ((Float) objArr[2]).floatValue();
+                        rectF = new RectF(fFloatValue2 - fFloatValue4, fFloatValue3 - fFloatValue4, fFloatValue2 + fFloatValue4, fFloatValue3 + fFloatValue4);
+                        obj = objArr[3];
+                    } else {
+                        if (!"drawOval".equals(name)) {
+                            if ("drawRoundRect".equals(name)) {
+                                if (objArr.length == 4) {
+                                    RectF rectF2 = new RectF((RectF) objArr[0]);
+                                    fFloatValue = ((Float) objArr[1]).floatValue();
+                                    rectF = rectF2;
+                                    paint = (Paint) objArr[3];
+                                } else {
+                                    if (objArr.length != 7) {
+                                        return;
+                                    }
+                                    RectF rectF3 = new RectF(((Float) objArr[0]).floatValue(), ((Float) objArr[1]).floatValue(), ((Float) objArr[2]).floatValue(), ((Float) objArr[3]).floatValue());
+                                    float fFloatValue5 = ((Float) objArr[4]).floatValue();
+                                    paint = (Paint) objArr[6];
+                                    rectF = rectF3;
+                                    fFloatValue = fFloatValue5;
+                                }
+                                if (fFloatValue < (Math.min(rectF.width(), rectF.height()) / 2.0f) * 0.95f) {
+                                    return;
+                                }
+                            } else if (objArr.length == 5 && (objArr[0] instanceof RectF)) {
+                                if (Math.abs(((Float) objArr[2]).floatValue()) < 359.0f) {
+                                    return;
+                                }
+                                rectF = (RectF) objArr[0];
+                                obj = objArr[4];
+                            } else {
+                                if (objArr.length != 8 || Math.abs(((Float) objArr[5]).floatValue()) < 359.0f) {
+                                    return;
+                                }
+                                rectF = new RectF(((Float) objArr[0]).floatValue(), ((Float) objArr[1]).floatValue(), ((Float) objArr[2]).floatValue(), ((Float) objArr[3]).floatValue());
+                                obj = objArr[7];
+                            }
+                            float fMin = ((Math.min(rectF.width(), rectF.height()) / 2.0f) * iAvatarRoundPct) / 100.0f;
+                            iArr[0] = iArr[0] - 1;
+                            canvas.drawRoundRect(rectF, fMin, fMin, paint);
+                            iArr[0] = iArr[0] + 1;
+                            methodHookParam.setResult((Object) null);
+                            return;
+                        }
+                        if (objArr.length == 2) {
+                            rectF = new RectF((RectF) objArr[0]);
+                            obj = objArr[1];
+                        } else {
+                            if (objArr.length != 5) {
+                                return;
+                            }
+                            rectF = new RectF(((Float) objArr[0]).floatValue(), ((Float) objArr[1]).floatValue(), ((Float) objArr[2]).floatValue(), ((Float) objArr[3]).floatValue());
+                            obj = objArr[4];
+                        }
+                    }
                     canvas.drawRoundRect(rectF, fMin, fMin, paint);
                     iArr[0] = iArr[0] + 1;
                     methodHookParam.setResult((Object) null);
+                    return;
                 } catch (Throwable th) {
                     iArr[0] = iArr[0] + 1;
                     throw th;
                 }
+                paint = (Paint) obj;
+                iArr[0] = iArr[0] - 1;
             } catch (Throwable th2) {
                 TraceLoad.error("MadnessXEngine:RingCanvas", th2);
             }
@@ -14319,6 +14932,20 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             if (!MadnessXEngine.ringCanvasHooked && MadnessXEngine.avatarRoundPct() < 100) {
                 MadnessXEngine.hookRingCanvas();
             }
+            if ((methodHookParam.thisObject instanceof View) && MadnessXEngine.isDrawee08Mi(methodHookParam.thisObject.getClass())) {
+                MadnessXEngine.squareDrawee((View) methodHookParam.thisObject);
+            }
+            if ((methodHookParam.thisObject instanceof ViewGroup) && "com.ss.android.ugc.aweme.avatar.AvatarComponentView".equals(methodHookParam.thisObject.getClass().getName())) {
+                try {
+                    int iAvatarRoundPct = MadnessXEngine.avatarRoundPct();
+                    if (iAvatarRoundPct < 100 || ((View) methodHookParam.thisObject).getTag(2131561147) != null) {
+                        ((View) methodHookParam.thisObject).setTag(2131561147, Boolean.TRUE);
+                        MadnessXEngine.roundAvatarOutlines((View) methodHookParam.thisObject, iAvatarRoundPct, 0);
+                    }
+                } catch (Throwable th) {
+                    TraceLoad.error("MadnessXEngine:avatarOutline", th);
+                }
+            }
             int[] iArr = MadnessXEngine.ringDrawing.get();
             if (iArr == null) {
                 iArr = new int[1];
@@ -14328,15 +14955,77 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static final class RingPath<A, B extends A & Comparable<B>> extends BaseHook {
+        RingPath() {
+        }
+
+        @Override
+        protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
+            int iAvatarRoundPct;
+            RectF rectF;
+            Object obj;
+            int[] iArr = MadnessXEngine.ringDrawing.get();
+            if (iArr == null || iArr[0] <= 0 || (iAvatarRoundPct = MadnessXEngine.avatarRoundPct()) >= 100) {
+                return;
+            }
+            try {
+                Object[] objArr = methodHookParam.args;
+                if ("addCircle".equals(methodHookParam.method.getName()) && objArr.length == 4) {
+                    float fFloatValue = ((Float) objArr[0]).floatValue();
+                    float fFloatValue2 = ((Float) objArr[1]).floatValue();
+                    float fFloatValue3 = ((Float) objArr[2]).floatValue();
+                    rectF = new RectF(fFloatValue - fFloatValue3, fFloatValue2 - fFloatValue3, fFloatValue + fFloatValue3, fFloatValue2 + fFloatValue3);
+                    obj = objArr[3];
+                } else if (objArr.length == 2 && (objArr[0] instanceof RectF)) {
+                    rectF = new RectF((RectF) objArr[0]);
+                    obj = objArr[1];
+                } else {
+                    if (objArr.length != 5) {
+                        return;
+                    }
+                    rectF = new RectF(((Float) objArr[0]).floatValue(), ((Float) objArr[1]).floatValue(), ((Float) objArr[2]).floatValue(), ((Float) objArr[3]).floatValue());
+                    obj = objArr[4];
+                }
+                Path.Direction direction = (Path.Direction) obj;
+                float fMin = ((Math.min(rectF.width(), rectF.height()) / 2.0f) * iAvatarRoundPct) / 100.0f;
+                ((Path) methodHookParam.thisObject).addRoundRect(rectF, fMin, fMin, direction);
+                methodHookParam.setResult((Object) null);
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:RingPath", th);
+            }
+        }
+    }
+
     static final class RoundCircle<A, B extends A & Comparable<B>> extends BaseHook {
         RoundCircle() {
         }
 
         @Override
-
-        protected void hBefore(de.robv.android.xposed.XC_MethodHook.MethodHookParam r10) {
-
-            throw new UnsupportedOperationException("Method not decompiled: me.lazy.MadnessXEngine.RoundCircle.hBefore(de.robv.android.xposed.XC_MethodHook$MethodHookParam):void");
+        protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
+            if (Boolean.TRUE.equals(MadnessXEngine.roundSelf.get())) {
+                return;
+            }
+            try {
+                if (methodHookParam.args != null && methodHookParam.args.length == 1 && (methodHookParam.args[0] instanceof Boolean)) {
+                    boolean zBooleanValue = ((Boolean) methodHookParam.args[0]).booleanValue();
+                    synchronized (MadnessXEngine.roundState) {
+                        try {
+                            if (zBooleanValue) {
+                                MadnessXEngine.roundState.put(methodHookParam.thisObject, new int[]{1, -1, -1, -1});
+                                if (MadnessXEngine.avatarRoundPct() < 100) {
+                                    methodHookParam.args[0] = Boolean.FALSE;
+                                }
+                            } else {
+                                MadnessXEngine.roundState.remove(methodHookParam.thisObject);
+                            }
+                        } catch (Throwable th) {
+                            throw th;
+                        }
+                    }
+                }
+            } catch (Throwable th2) {
+                TraceLoad.error("MadnessXEngine:RoundCircle", th2);
+            }
         }
     }
 
@@ -15724,51 +16413,44 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     }
 
     static final class StatusText<A, B extends A & Comparable<B>> extends BaseHook {
-        static long calls;
-        static long lastLog;
-
         StatusText() {
         }
 
-        @Override
-        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
-            TraceLoad.end("MadnessXEngine.StatusText.afterHookedMethod", TraceLoad.begin());
+        static boolean hasMarker(CharSequence charSequence) {
+            int length = charSequence.length();
+            for (int i = 0; i < length; i++) {
+                if (charSequence.charAt(i) == 8291) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         @Override
         protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
-            String str;
-            long jBegin = TraceLoad.begin();
+            Object objCallStaticMethod;
             try {
-                if (MadnessXEngine.mtkClass != null && methodHookParam.args != null && methodHookParam.args.length != 0 && (methodHookParam.args[0] instanceof CharSequence)) {
-                    if (methodHookParam.thisObject instanceof View) {
-                        Object tag = ((View) methodHookParam.thisObject).getTag();
-                        if ((tag instanceof String) && MadnessXEngine.isTickGlyph((String) tag)) {
-                            methodHookParam.args[0] = MadnessXEngine.nativeTickText(methodHookParam.thisObject, (String) tag, (CharSequence) methodHookParam.args[0]);
-                            str = "MadnessXEngine.StatusText.beforeHookedMethod";
-                        }
+                if (MadnessXEngine.mtkClass != null && (methodHookParam.args[0] instanceof CharSequence)) {
+                    Object tag = ((View) methodHookParam.thisObject).getTag();
+                    if ((tag instanceof String) && MadnessXEngine.isTickGlyph((String) tag)) {
+                        methodHookParam.args[0] = MadnessXEngine.nativeTickText(methodHookParam.thisObject, (String) tag, (CharSequence) methodHookParam.args[0]);
+                        return;
                     }
                     CharSequence charSequence = (CharSequence) methodHookParam.args[0];
-                    if (charSequence.length() > 0 && charSequence.length() < 8192 && charSequence.toString().indexOf(8291) >= 0) {
-                        try {
-                            Object objCallStaticMethod = XposedHelpers.callStaticMethod(MadnessXEngine.mtkClass, "decorateDecrypted", new Object[]{methodHookParam.thisObject, charSequence});
-                            if (objCallStaticMethod != null) {
-                                methodHookParam.args[0] = objCallStaticMethod;
-                            }
-                        } catch (Throwable th) {
-                            TraceLoad.error("MadnessXEngine:4518", th);
-                        }
+                    int length = charSequence.length();
+                    if (length == 0) {
+                        return;
                     }
-                    return;
+                    if ((charSequence instanceof Spanned) && ((Spanned) charSequence).nextSpanTransition(0, length, ReplacementSpan.class) < length) {
+                        XposedHelpers.callStaticMethod(MadnessXEngine.mtkClass, "capsuleFit", new Object[]{methodHookParam.thisObject, charSequence});
+                    }
+                    if (length >= 8192 || !hasMarker(charSequence) || (objCallStaticMethod = XposedHelpers.callStaticMethod(MadnessXEngine.mtkClass, "decorateDecrypted", new Object[]{methodHookParam.thisObject, charSequence})) == null) {
+                        return;
+                    }
+                    methodHookParam.args[0] = objCallStaticMethod;
                 }
-                str = "MadnessXEngine.StatusText.beforeHookedMethod";
-                TraceLoad.end(str, jBegin);
-            } catch (Throwable th2) {
-                try {
-                    TraceLoad.error("MadnessXEngine:4520", th2);
-                } finally {
-                    TraceLoad.end("MadnessXEngine.StatusText.beforeHookedMethod", jBegin);
-                }
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:4520", th);
             }
         }
     }
@@ -15984,14 +16666,14 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                         MadnessXEngine.streakPush(obj2);
                         String[] strArrStreakRow = MadnessXEngine.streakRow(obj2);
                         if (strArrStreakRow != null) {
-                            MadnessXEngine.SLog("  streak convId=" + strArrStreakRow[0] + " days=" + strArrStreakRow[1] + " endAt=" + strArrStreakRow[2] + " uid=" + strArrStreakRow[3]);
+                            MadnessXEngine.SLog("  streak convId=" + strArrStreakRow[0] + " days=" + strArrStreakRow[1] + " endAt=" + strArrStreakRow[2] + " uid=" + strArrStreakRow[3] + " flame=" + (MadnessXEngine.streakFlameLit(strArrStreakRow[0]) ? "lit" : "grey") + " who=" + (strArrStreakRow.length > 4 ? strArrStreakRow[4] : ""));
                         }
                     }
                 } else if (obj != null) {
                     MadnessXEngine.streakPush(obj);
                     String[] strArrStreakRow2 = MadnessXEngine.streakRow(obj);
                     if (strArrStreakRow2 != null) {
-                        MadnessXEngine.SLog("streak update convId=" + strArrStreakRow2[0] + " days=" + strArrStreakRow2[1] + " endAt=" + strArrStreakRow2[2] + " uid=" + strArrStreakRow2[3]);
+                        MadnessXEngine.SLog("streak update convId=" + strArrStreakRow2[0] + " days=" + strArrStreakRow2[1] + " endAt=" + strArrStreakRow2[2] + " uid=" + strArrStreakRow2[3] + " flame=" + (MadnessXEngine.streakFlameLit(strArrStreakRow2[0]) ? "lit" : "grey"));
                     }
                 }
                 try {
@@ -16131,6 +16813,22 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static final class SwipeTuneMount extends BaseHook<SwipeTuneMount[][][]> {
+        SwipeTuneMount() {
+        }
+
+        @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            if (MadnessXEngine.mtkClass != null) {
+                try {
+                    XposedHelpers.callStaticMethod(MadnessXEngine.mtkClass, "attachSwipeTune", new Object[]{methodHookParam.thisObject});
+                } catch (Throwable th) {
+                    TraceLoad.error("MadnessXEngine:SwipeTuneMount", th);
+                }
+            }
+        }
+    }
+
     static final class SystemPropRegion<T extends SystemPropRegion<T>> extends BaseHook<SystemPropRegion<T>> {
         SystemPropRegion() {
         }
@@ -16224,6 +16922,56 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             } catch (Throwable th) {
                 TraceLoad.error("MadnessXEngine:tabTouch", th);
             }
+        }
+    }
+
+    static final class TapHeartTint<A, B extends A & Comparable<B>> extends BaseHook implements ViewGroup.OnHierarchyChangeListener {
+        TapHeartTint() {
+        }
+
+        static void paint(View view) {
+            if (view instanceof ImageView) {
+                MadnessXEngine.loadNy();
+                ImageView imageView = (ImageView) view;
+                imageView.setImageTintList(null);
+                imageView.setColorFilter(new PorterDuffColorFilter(MadnessXEngine.themeColor | (-16777216), PorterDuff.Mode.SRC_ATOP));
+            }
+        }
+
+        @Override
+        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            try {
+                if (methodHookParam.thisObject instanceof ViewGroup) {
+                    ViewGroup viewGroup = (ViewGroup) methodHookParam.thisObject;
+                    if (viewGroup.getTag(2131561145) == null) {
+                        viewGroup.setTag(2131561145, Boolean.TRUE);
+                        viewGroup.setOnHierarchyChangeListener(this);
+                    }
+                    for (int childCount = viewGroup.getChildCount() - 1; childCount >= 0; childCount--) {
+                        paint(viewGroup.getChildAt(childCount));
+                    }
+                }
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:TapHeartTint", th);
+            }
+        }
+
+        @Override
+        public void onChildViewAdded(View view, View view2) {
+            long jBegin = TraceLoad.begin();
+            try {
+                onChildViewAdded0(view, view2);
+            } finally {
+                TraceLoad.end("ls TapHeartTint.onChildViewAdded", jBegin);
+            }
+        }
+
+        void onChildViewAdded0(View view, View view2) {
+            paint(view2);
+        }
+
+        @Override
+        public void onChildViewRemoved(View view, View view2) {
         }
     }
 
@@ -16361,6 +17109,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             try {
                 if (methodHookParam.args != null && (methodHookParam.args[0] instanceof View)) {
                     View view = (View) methodHookParam.args[0];
+                    MadnessXEngine.topStripRef = new WeakReference<>(view);
                     view.getViewTreeObserver().addOnPreDrawListener(new TopTabsKeep(view));
                 }
             } catch (Throwable th) {
@@ -16381,6 +17130,18 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         public boolean onPreDraw() {
+            long jBegin = TraceLoad.begin();
+            try {
+                boolean zOnPreDraw0 = onPreDraw0();
+                TraceLoad.end("ls TopTabsKeep.onPreDraw", jBegin);
+                return zOnPreDraw0;
+            } catch (Throwable th) {
+                TraceLoad.end("ls TopTabsKeep.onPreDraw", jBegin);
+                throw th;
+            }
+        }
+
+        boolean onPreDraw0() {
             try {
                 WeakReference<View> weakReference = this.ref;
                 View viewFindHScroll = weakReference == null ? null : weakReference.get();
@@ -16397,6 +17158,9 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     return true;
                 }
                 boolean zPrefEq = MadnessXEngine.prefEq("hide_top_tabs", "1");
+                if (!zPrefEq && !this.hid && MadnessXEngine.topAuthorViews.isEmpty()) {
+                    return true;
+                }
                 MadnessXEngine.topAuthor(viewFindHScroll, false);
                 if (zPrefEq) {
                     if (viewFindHScroll.getVisibility() == 0) {
@@ -16409,10 +17173,10 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                         viewFindHScroll.setVisibility(0);
                     }
                 }
+                return true;
             } catch (Throwable th) {
                 TraceLoad.error("MadnessXEngine:TopTabsKeep", th);
             }
-            return true;
         }
     }
 
@@ -16888,7 +17652,6 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             long jBegin = TraceLoad.begin();
             try {
                 if (!MadnessXEngine.unlockDownloadOn()) {
-                    TraceLoad.end("MadnessXEngine.UnlockDownloadModel.afterHookedMethod", jBegin);
                     return;
                 }
                 try {
@@ -16898,10 +17661,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                 } catch (Throwable th) {
                     TraceLoad.error("MadnessXEngine:7265", th);
                 }
+            } finally {
                 TraceLoad.end("MadnessXEngine.UnlockDownloadModel.afterHookedMethod", jBegin);
-            } catch (Throwable th2) {
-                TraceLoad.end("MadnessXEngine.UnlockDownloadModel.afterHookedMethod", jBegin);
-                throw th2;
             }
         }
 
@@ -16934,11 +17695,12 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
         @Override
         protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+            Object result;
             long jBegin = TraceLoad.begin();
             try {
-                if (methodHookParam.thisObject != null) {
-                    MadnessXEngine.userPush(methodHookParam.thisObject);
-                    MadnessXEngine.persistSoon();
+                if (methodHookParam.thisObject != null && "getUid".equals(methodHookParam.method.getName()) && !MadnessXEngine.USER_GRABBED.containsKey(methodHookParam.thisObject) && (result = methodHookParam.getResult()) != null && result.toString().length() > 0 && !"0".equals(result.toString())) {
+                    MadnessXEngine.USER_GRABBED.put(methodHookParam.thisObject, Boolean.TRUE);
+                    MadnessXEngine.USER_POOL.execute(new UserPushRun(methodHookParam.thisObject));
                 }
             } catch (Throwable th) {
                 try {
@@ -16950,24 +17712,20 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
-    static final class VerifTypeProbe<A, B extends A & Comparable<B>> extends BaseHook {
-        VerifTypeProbe() {
+    static final class UserPushRun implements Runnable {
+        final Object u;
+
+        UserPushRun(Object obj) {
+            this.u = obj;
         }
 
         @Override
-        protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
-            long jBegin = TraceLoad.begin();
+        public void run() {
             try {
-                if ("1234".equals(MadnessXEngine.tryCall(methodHookParam.thisObject, "getUid")) && !MadnessXEngine.vtypeLogged) {
-                    MadnessXEngine.vtypeLogged = true;
-                    MadnessXEngine.MDbg("MadnessXEngine VTYPE=" + methodHookParam.getResult() + " CALLER:\n" + Log.getStackTraceString(new Throwable()));
-                }
+                MadnessXEngine.userPush(this.u);
+                MadnessXEngine.persistSoon();
             } catch (Throwable th) {
-                try {
-                    TraceLoad.error("MadnessXEngine:6652", th);
-                } finally {
-                    TraceLoad.end("MadnessXEngine.VerifTypeProbe.afterHookedMethod", jBegin);
-                }
+                TraceLoad.error("MadnessXEngine:UserPushRun", th);
             }
         }
     }
@@ -17344,6 +18102,49 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         return i2;
     }
 
+    static HashMap<String, String> abOverrides() {
+        HashMap<String, String> map = abOver;
+        long jUptimeMillis = SystemClock.uptimeMillis();
+        if (map != null && jUptimeMillis - abReadAt < 3000) {
+            return map;
+        }
+        abReadAt = jUptimeMillis;
+        SharedPreferences sharedPreferencesSp = sp();
+        String string = sharedPreferencesSp != null ? sharedPreferencesSp.getString("ab_over", "") : "";
+        HashMap<String, String> map2 = abOver;
+        if (map2 != null && string.equals(abOverRaw)) {
+            return map2;
+        }
+        HashMap<String, String> map3 = new HashMap<>();
+        for (String[] strArr : AB_FORCED) {
+            map3.put(strArr[0], strArr[1]);
+        }
+        for (String str : string.split("\n")) {
+            int iIndexOf = str.indexOf(61);
+            if (iIndexOf > 0) {
+                map3.put(str.substring(0, iIndexOf), str.substring(iIndexOf + 1));
+            }
+        }
+        abOver = map3;
+        abOverRaw = string;
+        return map3;
+    }
+
+    public static String abSeen() {
+        TreeMap treeMap = new TreeMap(AB_SEEN);
+        HashMap<String, String> mapAbOverrides = abOverrides();
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry entry : treeMap.entrySet()) {
+            String str = mapAbOverrides.get(entry.getKey());
+            StringBuilder sbAppend = sb.append((String) entry.getKey()).append('\t').append((String) entry.getValue()).append('\t');
+            if (str == null) {
+                str = "";
+            }
+            sbAppend.append(str).append('\n');
+        }
+        return sb.toString();
+    }
+
     static String[] abStrings(ClassLoader classLoader, String str) {
         ArrayList arrayList = new ArrayList();
         try {
@@ -17522,8 +18323,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static int animStylePref() {
         try {
-            int i2 = Integer.parseInt(((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0).getString("anim_style", "1"));
-            return i2;
+            int i = Integer.parseInt(((Context) curApp()).getSharedPreferences("ttmod", 0).getString("anim_style", "1"));
+            return i;
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:2757", th);
             return 1;
@@ -17565,7 +18366,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static Context appCtx() {
         try {
-            return (Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0]);
+            return (Context) curApp();
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:302", th);
             return null;
@@ -17773,12 +18574,19 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     }
 
     static int avatarRoundPct() {
-        try {
-            int iMax = Math.max(0, Math.min(100, Integer.parseInt(prefStr("avatar_round", "100"))));
-            return iMax;
-        } catch (Throwable th) {
-            return 100;
+        long jUptimeMillis = SystemClock.uptimeMillis();
+        int i = roundPctCache;
+        if (i >= 0 && jUptimeMillis - roundPctAt < 500) {
+            return i;
         }
+        int iMax = 100;
+        try {
+            iMax = Math.max(0, Math.min(100, Integer.parseInt(prefStr("avatar_round", "100"))));
+        } catch (Throwable th) {
+        }
+        roundPctCache = iMax;
+        roundPctAt = jUptimeMillis;
+        return iMax;
     }
 
     static String avatarUrl(Object obj) {
@@ -18025,6 +18833,77 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static Object blkCloneRetry(XC_MethodHook.MethodHookParam methodHookParam) {
+        BLK_RETRY = true;
+        try {
+            Object objCallMethod = XposedHelpers.callMethod(XposedHelpers.callMethod(methodHookParam.thisObject, "clone", new Object[0]), "execute", new Object[0]);
+            BLK_RETRY = false;
+            return objCallMethod;
+        } catch (Throwable th) {
+            BLK_RETRY = false;
+            return null;
+        }
+    }
+
+    static boolean blkListForBlockedUid(String str) {
+        String strUriParam = uriParam(str, "user_id");
+        int i = 0;
+        if (strUriParam != null && BLK_UIDS.contains(strUriParam)) {
+            return true;
+        }
+        String strUriParam2 = uriParam(str, "sec_user_id");
+        if (strUriParam2 != null && BLK_UIDS.contains(strUriParam2)) {
+            i = 1;
+        }
+        return i;
+    }
+
+    static boolean blkListUrl(String str) {
+        if (str == null) {
+            return false;
+        }
+        for (String str2 : BLK_LIST_PATHS) {
+            if (str.contains(str2)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean blkProfileUrl(String str) {
+        int i = 0;
+        if (str != null && str.contains("user/profile/other")) {
+            i = 1;
+        }
+        return i;
+    }
+
+    static void blkRemember(String str) {
+        String strUriParam = uriParam(str, "user_id");
+        if (strUriParam != null && strUriParam.length() > 0) {
+            BLK_UIDS.add(strUriParam);
+        }
+        String strUriParam2 = uriParam(str, "sec_user_id");
+        if (strUriParam2 == null || strUriParam2.length() <= 0) {
+            return;
+        }
+        BLK_UIDS.add(strUriParam2);
+    }
+
+    static boolean blkSwapUrl(String str) {
+        int i = (blkProfileUrl(str) || blkListUrl(str)) ? 1 : 0;
+        return i;
+    }
+
+    static void blkToast(String str) {
+        long jUptimeMillis = SystemClock.uptimeMillis();
+        if (str == null || !str.equals(blkToastUid) || jUptimeMillis - blkToastAt >= 4000) {
+            blkToastUid = str;
+            blkToastAt = jUptimeMillis;
+            toast("Смотрим заблокированный профиль");
+        }
+    }
+
     static boolean blockChecksOn() {
         boolean zEquals = "1".equals(hookPref("block_checks", "1"));
         return zEquals;
@@ -18239,7 +19118,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         if (barCapsuleProto != null) {
             return;
         }
-        String[] strArr = {"getWhiteBarCapsuleBG", "getGreyBarCapsuleBG", "getGreyBarDefaultBG", "getRepostDrawable", "getRepostDraw"};
+        String[] strArr = {"getGreyBarCapsuleBG", "getGreyBarDefaultBG", "getWhiteBarCapsuleBG", "getRepostDrawable", "getRepostDraw"};
         barBgBypass.set(Boolean.TRUE);
         for (int i = 0; i < 5; i++) {
             try {
@@ -18344,7 +19223,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         cdnAutoIso = i2 < 0 ? null : CDN_ZONE_ISO[i2];
         try {
             if (cdnAutoIso != null) {
-                ((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0).edit().putString("cdn_auto_iso", cdnAutoIso).apply();
+                ((Context) curApp()).getSharedPreferences("ttmod", 0).edit().putString("cdn_auto_iso", cdnAutoIso).apply();
             }
         } catch (Throwable th) {
         }
@@ -18582,6 +19461,21 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             MDbg("MadnessXEngine: chatConvOf failed " + th2);
             return null;
         }
+    }
+
+    public static Boolean chatHasStreak(String str) {
+        boolean z = false;
+        ConcurrentHashMap<String, String[]> concurrentHashMap = STREAKS;
+        if (concurrentHashMap.isEmpty()) {
+            loadStreaks();
+        }
+        if (concurrentHashMap.isEmpty()) {
+            return null;
+        }
+        if (str != null && concurrentHashMap.containsKey(str)) {
+            z = true;
+        }
+        return Boolean.valueOf(z);
     }
 
     static String cidOf(Object obj) {
@@ -19018,6 +19912,119 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         return null;
     }
 
+    static void countryPill(View view, Object obj) {
+        int intField;
+        ViewGroup.LayoutParams marginLayoutParams;
+        TextView textViewNickView = obj == null ? null : nickView(view, obj);
+        String strCountryOf = (textViewNickView == null || !prefEq("country_badge", "1")) ? null : countryOf(obj);
+        ViewGroup viewGroup = (textViewNickView == null || !(textViewNickView.getParent() instanceof ViewGroup)) ? null : (ViewGroup) textViewNickView.getParent();
+        View viewFindTagged = viewGroup == null ? null : findTagged(viewGroup, COUNTRY_PILL);
+        if (strCountryOf == null || mtkClass == null || viewGroup == null) {
+            if (viewFindTagged != null) {
+                viewFindTagged.setVisibility(8);
+                return;
+            }
+            return;
+        }
+        Context context = view.getContext();
+        int iIndexOfChild = viewGroup.indexOfChild(textViewNickView);
+        for (int i = 0; i < viewGroup.getChildCount(); i++) {
+            View childAt = viewGroup.getChildAt(i);
+            if (childAt != viewFindTagged && childAt.getVisibility() == 0 && (childAt.getId() == PHOTO_TAG_ROOT || childAt.findViewById(PHOTO_TAG_ROOT) != null)) {
+                iIndexOfChild = Math.max(iIndexOfChild, i);
+            }
+        }
+        if (viewFindTagged == null) {
+            viewFindTagged = LayoutInflater.from(context).inflate(PHOTO_TAG_LAYOUT, viewGroup, false);
+            viewFindTagged.setTag(COUNTRY_PILL, Boolean.TRUE);
+            viewFindTagged.setId(-1);
+            View viewFindViewById = viewFindTagged.findViewById(PHOTO_TAG_TEXT);
+            if (viewFindViewById instanceof TextView) {
+                ((TextView) viewFindViewById).setText("");
+                viewFindViewById.getLayoutParams().width = 0;
+                if (viewFindViewById.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                    ((ViewGroup.MarginLayoutParams) viewFindViewById.getLayoutParams()).leftMargin = 0;
+                }
+            }
+            try {
+                ClassLoader classLoader = context.getClassLoader();
+                intField = XposedHelpers.getIntField(XposedHelpers.callStaticMethod(XposedHelpers.findClass("X.09IG", classLoader), "LJ", new Object[]{XposedHelpers.getStaticObjectField(XposedHelpers.findClass("X.09IF", classLoader), "ICON")}), "LIZ");
+                if (intField == -1) {
+                    intField = 4;
+                }
+                try {
+                    XposedHelpers.callStaticMethod(XposedHelpers.findClass("X.09K3", classLoader), "LIZJ", new Object[]{Integer.valueOf(intField), viewFindTagged});
+                } catch (Throwable th) {
+                    th = th;
+                    TraceLoad.error("MadnessXEngine:countryPillStyle", th);
+                }
+            } catch (Throwable th2) {
+                th = th2;
+                intField = 4;
+            }
+            if (viewFindTagged.getBackground() instanceof GradientDrawable) {
+                ((GradientDrawable) viewFindTagged.getBackground().mutate()).setCornerRadius(intField * context.getResources().getDisplayMetrics().density);
+            }
+            ViewGroup.LayoutParams layoutParams = textViewNickView.getLayoutParams();
+            if (layoutParams != null) {
+                try {
+                    marginLayoutParams = (ViewGroup.LayoutParams) layoutParams.getClass().getConstructor(layoutParams.getClass()).newInstance(layoutParams);
+                } catch (Throwable th3) {
+                    marginLayoutParams = null;
+                }
+            } else {
+                marginLayoutParams = null;
+            }
+            if (marginLayoutParams == null) {
+                marginLayoutParams = new ViewGroup.MarginLayoutParams(-2, -2);
+            }
+            marginLayoutParams.width = -2;
+            marginLayoutParams.height = -2;
+            if (marginLayoutParams instanceof ViewGroup.MarginLayoutParams) {
+                ((ViewGroup.MarginLayoutParams) marginLayoutParams).leftMargin = Math.round(context.getResources().getDisplayMetrics().density * 6.0f);
+            }
+            if (marginLayoutParams instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams layoutParams2 = (LinearLayout.LayoutParams) marginLayoutParams;
+                layoutParams2.weight = 0.0f;
+                layoutParams2.gravity = 16;
+            }
+            viewGroup.addView(viewFindTagged, Math.min(iIndexOfChild + 1, viewGroup.getChildCount()), marginLayoutParams);
+        } else {
+            int i2 = iIndexOfChild + 1;
+            if (viewGroup.indexOfChild(viewFindTagged) != i2 && viewGroup.indexOfChild(viewFindTagged) != iIndexOfChild) {
+                viewGroup.removeView(viewFindTagged);
+                viewGroup.addView(viewFindTagged, Math.min(i2, viewGroup.getChildCount()));
+            }
+        }
+        String str = strCountryOf + "|" + avatarRoundPct();
+        if (!str.equals(viewFindTagged.getTag(2131561157))) {
+            viewFindTagged.setTag(2131561157, str);
+            View viewFindViewById2 = viewFindTagged.findViewById(PHOTO_TAG_ICON);
+            if (viewFindViewById2 instanceof ImageView) {
+                int iRound = (viewFindViewById2.getLayoutParams() == null || viewFindViewById2.getLayoutParams().height <= 0) ? Math.round(context.getResources().getDisplayMetrics().density * 14.0f) : viewFindViewById2.getLayoutParams().height;
+                Object objCallStaticMethod = XposedHelpers.callStaticMethod(mtkClass, "flagIcon", new Object[]{strCountryOf, Integer.valueOf(iRound), Integer.valueOf(iRound), Integer.valueOf(avatarRoundPct())});
+                ImageView imageView = (ImageView) viewFindViewById2;
+                imageView.setImageTintList(null);
+                imageView.setImageDrawable((Drawable) objCallStaticMethod);
+            }
+        }
+        viewFindTagged.setVisibility(0);
+    }
+
+    static Object curApp() {
+        Object obj = APP;
+        if (obj != null) {
+            return obj;
+        }
+        try {
+            Object objCallStaticMethod = XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0]);
+            APP = objCallStaticMethod;
+            return objCallStaticMethod;
+        } catch (ClassNotFoundException e) {
+            return null;
+        }
+    }
+
     public static String currentAccountId() {
         try {
             ClassLoader classLoader = APP_CL != null ? APP_CL : MadnessXEngine.class.getClassLoader();
@@ -19180,33 +20187,39 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     if (callable != null && Boolean.TRUE.equals(callable.call())) {
                         return "cancelled";
                     }
-                    Object objDiggApi = diggApi(APP_CL != null ? APP_CL : MadnessXEngine.class.getClassLoader());
-                    if (objDiggApi == null) {
-                        return "no digg api";
-                    }
-                    int intField = 0;
-                    Method method = null;
-                    for (Method method2 : objDiggApi.getClass().getMethods()) {
-                        if ("diggAweme".equals(method2.getName()) && method2.getParameterTypes().length == 2) {
-                            method = method2;
+                    ClassLoader classLoader = APP_CL != null ? APP_CL : MadnessXEngine.class.getClassLoader();
+                    String strNativeUnlike = nativeUnlike(classLoader, str);
+                    if (strNativeUnlike != null && strNativeUnlike.startsWith("unavailable")) {
+                        MDbg("MadnessXEngine: LIKES native path " + strNativeUnlike + " -> retrofit fallback");
+                        Object objDiggApi = diggApi(classLoader);
+                        if (objDiggApi == null) {
+                            return "no digg api";
                         }
+                        int intField = 0;
+                        Method method = null;
+                        for (Method method2 : objDiggApi.getClass().getMethods()) {
+                            if ("diggAweme".equals(method2.getName()) && method2.getParameterTypes().length == 2) {
+                                method = method2;
+                            }
+                        }
+                        if (method == null) {
+                            return "no diggAweme";
+                        }
+                        HashMap map = new HashMap();
+                        map.put("aweme_id", str);
+                        map.put("type", "0");
+                        map.put("channel_id", "0");
+                        try {
+                            intField = XposedHelpers.getIntField(awaitSuspend(method, objDiggApi, map, 20), "status_code");
+                        } catch (Throwable th) {
+                        }
+                        MDbg("MadnessXEngine: LIKES delete item=" + str + " -> code=" + intField);
+                        if (intField == 0) {
+                            return null;
+                        }
+                        return "status " + intField;
                     }
-                    if (method == null) {
-                        return "no diggAweme";
-                    }
-                    HashMap map = new HashMap();
-                    map.put("aweme_id", str);
-                    map.put("type", "0");
-                    map.put("channel_id", "0");
-                    try {
-                        intField = XposedHelpers.getIntField(awaitSuspend(method, objDiggApi, map, 20), "status_code");
-                    } catch (Throwable th) {
-                    }
-                    MDbg("MadnessXEngine: LIKES delete item=" + str + " -> code=" + intField);
-                    if (intField == 0) {
-                        return null;
-                    }
-                    return "status " + intField;
+                    return strNativeUnlike;
                 }
             } catch (Throwable th2) {
                 TraceLoad.error("MadnessXEngine:deleteLike", th2);
@@ -19344,7 +20357,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static int dlMode() {
         try {
-            int i = Integer.parseInt(((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0).getString("dl_mode", "1"));
+            int i = Integer.parseInt(((Context) curApp()).getSharedPreferences("ttmod", 0).getString("dl_mode", "1"));
             return i;
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:4238", th);
@@ -19749,7 +20762,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             return i;
         }
         try {
-            Context context = (Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0]);
+            Context context = (Context) curApp();
             identifier = context.getResources().getIdentifier("icon_eye", "raw", context.getPackageName());
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:eyeIcon", th);
@@ -20214,6 +21227,36 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         return null;
     }
 
+    static View findTagged(ViewGroup viewGroup, int i) {
+        for (int i2 = 0; i2 < viewGroup.getChildCount(); i2++) {
+            if (viewGroup.getChildAt(i2).getTag(i) != null) {
+                return viewGroup.getChildAt(i2);
+            }
+        }
+        return null;
+    }
+
+    static TextView findText(View view, String str, int i) {
+        if (view instanceof TextView) {
+            TextView textView = (TextView) view;
+            CharSequence text = textView.getText();
+            if (text == null || !str.contentEquals(text)) {
+                return null;
+            }
+            return textView;
+        }
+        if ((view instanceof ViewGroup) && i <= 8) {
+            ViewGroup viewGroup = (ViewGroup) view;
+            for (int i2 = 0; i2 < viewGroup.getChildCount(); i2++) {
+                TextView textViewFindText = findText(viewGroup.getChildAt(i2), str, i + 1);
+                if (textViewFindText != null) {
+                    return textViewFindText;
+                }
+            }
+        }
+        return null;
+    }
+
     static void fireTranslate(Object obj, long j) {
         if (j > 0) {
             try {
@@ -20378,6 +21421,14 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             str = " ";
         }
         return sbAppend.append(str).append(str2).toString();
+    }
+
+    static void followPlus(ImageView imageView) {
+        Drawable drawable = imageView.getDrawable();
+        if (drawable == null || (drawable instanceof FollowPlus)) {
+            return;
+        }
+        imageView.setImageDrawable(new FollowPlus(drawable));
     }
 
     static void friendPush(Object obj) {
@@ -20584,7 +21635,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             return false;
         }
         try {
-            boolean zEquals = "1".equals(((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0).getString("ghost", "0"));
+            curApp();
+            boolean zEquals = "1".equals(ttmodSp().getString("ghost", "0"));
             return zEquals;
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:2464", th);
@@ -20606,24 +21658,26 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     }
 
     static void glassBehind(TextView textView) {
-        Drawable drawableGlassBubble;
-        if (textView == null || textView.getTag(2138967348) != null || (drawableGlassBubble = glassBubble(textView.getContext())) == null) {
+        if (textView == null || textView.getTag(2138967348) != null) {
             return;
         }
+        NativeGlassPill nativeGlassPill = new NativeGlassPill(textView.getContext());
         float f = textView.getResources().getDisplayMetrics().density;
-        textView.setBackground(drawableGlassBubble);
-        float f2 = 17.6f * f;
-        float f3 = 10.3f * f;
+        textView.setBackground(nativeGlassPill);
+        float f2 = 8.0f * f;
+        float f3 = 3.0f * f;
         textView.setPadding(Math.round(f2), Math.round(f3), Math.round(f2), Math.round(f3));
-        textView.setTranslationX(f * (-11.0f));
+        float f4 = f * (-3.0f);
+        textView.setTranslationX(f4);
+        textView.setTranslationY(f4);
         int i = 0;
-        for (ViewParent parent = textView.getParent(); i < 3 && (parent instanceof ViewGroup); parent = parent.getParent()) {
+        for (ViewParent parent = textView.getParent(); i < 6 && (parent instanceof ViewGroup); parent = parent.getParent()) {
             ViewGroup viewGroup = (ViewGroup) parent;
             viewGroup.setClipChildren(false);
             viewGroup.setClipToPadding(false);
             i++;
         }
-        textView.setTextColor(-15329245);
+        textView.setTextColor(-419430401);
         textView.setShadowLayer(0.0f, 0.0f, 0.0f, 0);
         textView.setTag(2138967348, Boolean.TRUE);
     }
@@ -20649,6 +21703,35 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             TraceLoad.error("MadnessXEngine:glassBubble", th);
             return null;
         }
+    }
+
+    public static List<View> globalAlphaViews() {
+        ArrayList<View> arrayList;
+        ArrayList arrayList2 = new ArrayList();
+        View view = topStripRef == null ? null : topStripRef.get();
+        if (view != null && view.isAttachedToWindow()) {
+            arrayList2.add(view);
+        }
+        WeakHashMap<Object, View> weakHashMap = feedLikeView;
+        synchronized (weakHashMap) {
+            arrayList = new ArrayList(weakHashMap.values());
+        }
+        IdentityHashMap identityHashMap = new IdentityHashMap();
+        for (View view2 : arrayList) {
+            if (view2 != null && view2.isAttachedToWindow()) {
+                for (ViewParent parent = view2.getParent(); parent instanceof View; parent = parent.getParent()) {
+                    if ((parent instanceof LinearLayout) && ((LinearLayout) parent).getOrientation() == 1) {
+                        View view3 = (View) parent;
+                        if (identityHashMap.put(view3, Boolean.TRUE) != null) {
+                            break;
+                        }
+                        arrayList2.add(view3);
+                        break;
+                    }
+                }
+            }
+        }
+        return arrayList2;
     }
 
     static void handleCmd(String str, String str2) {
@@ -21159,9 +22242,17 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                 Class<?> cls = Class.forName(strArr[i]);
                 XposedBridge.hookAllMethods(cls, "drawArc", new RingCanvas());
                 XposedBridge.hookAllMethods(cls, "drawCircle", new RingCanvas());
+                XposedBridge.hookAllMethods(cls, "drawOval", new RingCanvas());
+                XposedBridge.hookAllMethods(cls, "drawRoundRect", new RingCanvas());
             } catch (Throwable th) {
                 TraceLoad.error("MadnessXEngine:ringcanvas", th);
             }
+        }
+        try {
+            XposedBridge.hookAllMethods(Path.class, "addCircle", new RingPath());
+            XposedBridge.hookAllMethods(Path.class, "addOval", new RingPath());
+        } catch (Throwable th2) {
+            TraceLoad.error("MadnessXEngine:ringpath", th2);
         }
     }
 
@@ -21204,38 +22295,6 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                 DbgLog("MadnessXEngine: MetaSec stack handler absent " + str + " (" + th + ")");
             }
         }
-    }
-
-    static ColorMatrixColorFilter hueRotate(float f) {
-        double radians = Math.toRadians(f);
-        float[] fArr = new float[20];
-        double dCos = (float) Math.cos(radians);
-        double dSin = (float) Math.sin(radians);
-        fArr[0] = (float) (((dCos * 0.787d) + 0.213d) - (dSin * 0.213d));
-        double d = 0.715d - (dCos * 0.715d);
-        double d2 = dSin * 0.715d;
-        fArr[1] = (float) (d - d2);
-        double d3 = 0.072d - (dCos * 0.072d);
-        fArr[2] = (float) (d3 + (dSin * 0.928d));
-        fArr[3] = 0.0f;
-        fArr[4] = 0.0f;
-        double d4 = 0.213d - (dCos * 0.213d);
-        fArr[5] = (float) ((0.143d * dSin) + d4);
-        fArr[6] = (float) ((0.285d * dCos) + 0.715d + (0.14d * dSin));
-        fArr[7] = (float) (d3 - (0.283d * dSin));
-        fArr[8] = 0.0f;
-        fArr[9] = 0.0f;
-        fArr[10] = (float) (d4 - (0.787d * dSin));
-        fArr[11] = (float) (d + d2);
-        fArr[12] = (float) ((dCos * 0.928d) + 0.072d + (dSin * 0.072d));
-        fArr[13] = 0.0f;
-        fArr[14] = 0.0f;
-        fArr[15] = 0.0f;
-        fArr[16] = 0.0f;
-        fArr[17] = 0.0f;
-        fArr[18] = 1.0f;
-        fArr[19] = 0.0f;
-        return new ColorMatrixColorFilter(fArr);
     }
 
     static int indexOf(byte[] bArr, byte[] bArr2) {
@@ -21301,7 +22360,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static void installGhostStoryView(ClassLoader classLoader) {
         try {
-            XposedHelpers.findAndHookMethod(XposedHelpers.findClass("X.09s7", classLoader), "LIZIZ", new Object[]{String.class, Integer.TYPE, String.class, Integer.TYPE, XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.Aweme", classLoader), String.class, XposedHelpers.findClass("kotlin.jvm.functions.Function1", classLoader), new BaseHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>>() {
+            XposedHelpers.findAndHookMethod(XposedHelpers.findClass("X.09s7", classLoader), "LIZIZ", new Object[]{String.class, Integer.TYPE, String.class, Integer.TYPE, XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.Aweme", classLoader), String.class, XposedHelpers.findClass("kotlin.jvm.functions.Function1", classLoader), new BaseHook<? extends Anon7>() {
                 @Override
                 protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
                     Object objCallMethod;
@@ -21482,8 +22541,47 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static void installProfileBlockRetry(ClassLoader classLoader) {
+        try {
+            try {
+                XposedHelpers.findAndHookMethod("X.00vo", classLoader, "LIZIZ", new Object[]{String.class, String.class, List.class, new ProfileTokenStrip()});
+            } catch (Throwable th) {
+                TraceLoad.error("MadnessXEngine:tokenStrip", th);
+            }
+            final ProfileCookieSwap profileCookieSwap = new ProfileCookieSwap();
+            final HashSet hashSet = new HashSet();
+            CookieHandler cookieHandler = CookieHandler.getDefault();
+            Class<?> cls = cookieHandler != null ? cookieHandler.getClass() : CookieManager.class;
+            try {
+                XposedHelpers.findAndHookMethod(cls, "get", new Object[]{URI.class, Map.class, profileCookieSwap});
+                hashSet.add(cls.getName());
+            } catch (Throwable th2) {
+            }
+            XposedHelpers.findAndHookMethod(CookieHandler.class, "setDefault", new Object[]{CookieHandler.class, new BaseHook<Anon8<T>>() {
+                @Override
+                protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
+                    try {
+                        Object obj = (methodHookParam.args == null || methodHookParam.args.length <= 0) ? null : methodHookParam.args[0];
+                        if (obj != null && hashSet.add(obj.getClass().getName())) {
+                            XposedHelpers.findAndHookMethod(obj.getClass(), "get", new Object[]{URI.class, Map.class, profileCookieSwap});
+                            MadnessXEngine.MDbg("MadnessXEngine: cookie-swap also hooked " + obj.getClass().getName());
+                        }
+                    } catch (Throwable th3) {
+                        TraceLoad.error("MadnessXEngine:cookieSetDefault", th3);
+                    }
+                }
+            }});
+            MDbg("MadnessXEngine: profile 2nd-account cookie-swap installed on " + cls.getName());
+        } catch (Throwable th3) {
+            TraceLoad.error("MadnessXEngine:installProfileBlockRetry", th3);
+            MDbg("MadnessXEngine: no profile block-retry (" + th3 + ")");
+        }
+    }
+
     static void installProfileParts(ClassLoader classLoader) {
-        String[] strArr = {"com.ss.android.ugc.profile.platform.business.header.business.info.business.relationinfo.container.ProfileHeaderRelationBaseComponent", "com.ss.android.ugc.profile.platform.business.header.business.info.business.relationinfo.container.ProfileHeaderRelationInfoComponentV2", "com.ss.android.ugc.profile.platform.business.header.business.bio.container.ProfileHeaderBioBaseComponent", "com.ss.android.ugc.profile.platform.business.header.business.info.business.relationinfo.base.RelationInfoBaseUIComponent", "com.ss.android.ugc.profile.platform.business.header.business.cta.assemble.ProfileHeaderCTABaseComponent"};
+        int i = 6;
+        boolean z = true;
+        String[] strArr = {"com.ss.android.ugc.profile.platform.business.header.business.info.business.relationinfo.container.ProfileHeaderRelationBaseComponent", "com.ss.android.ugc.profile.platform.business.header.business.info.business.relationinfo.container.ProfileHeaderRelationInfoComponentV2", "com.ss.android.ugc.profile.platform.business.header.business.bio.container.ProfileHeaderBioBaseComponent", "com.ss.android.ugc.profile.platform.business.header.business.info.business.relationinfo.base.RelationInfoBaseUIComponent", "com.ss.android.ugc.profile.platform.business.header.business.cta.assemble.ProfileHeaderCTABaseComponent", "com.ss.android.ugc.profile.platform.business.header.business.storyhighlights.assemble.ProfileHeaderStoryHighlightsBaseComponent"};
         try {
             Class<?> clsFindClass = XposedHelpers.findClass("com.ss.android.ugc.profile.platform.base.data.ProfileComponentUIConfig", classLoader);
             Field field = null;
@@ -21499,11 +22597,11 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                 throw new IllegalStateException("no profile container view");
             }
             field.setAccessible(true);
-            int i = 0;
-            for (int i2 = 5; i < i2; i2 = 5) {
+            int i2 = 0;
+            while (i2 < i) {
                 try {
-                    Class clsFindClass2 = XposedHelpers.findClass(strArr[i], classLoader);
-                    if (i == 3) {
+                    Class clsFindClass2 = XposedHelpers.findClass(strArr[i2], classLoader);
+                    if (i2 == 3) {
                         Method declaredMethod = clsFindClass2.getDeclaredMethod("Bq", new Class[0]);
                         if (declaredMethod.getReturnType() != Integer.TYPE || Modifier.isStatic(declaredMethod.getModifiers())) {
                             throw new IllegalStateException("wrong native counter gravity");
@@ -21518,40 +22616,48 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                         if (declaredMethod2.getReturnType() != Void.TYPE || Modifier.isStatic(declaredMethod2.getModifiers())) {
                             throw new IllegalStateException("wrong native counter bind");
                         }
-                        XposedBridge.hookMethod(declaredMethod2, new ProfilePartBuilt(declaredField, clsFindClass2.getSimpleName(), true));
+                        XposedBridge.hookMethod(declaredMethod2, new ProfilePartBuilt(declaredField, clsFindClass2.getSimpleName(), z));
                     }
+                    Method[] declaredMethods = clsFindClass2.getDeclaredMethods();
+                    int length = declaredMethods.length;
+                    int i3 = 0;
                     Method method = null;
-                    for (Method method2 : clsFindClass2.getDeclaredMethods()) {
+                    while (i3 < length) {
+                        Method method2 = declaredMethods[i3];
                         Class<?>[] parameterTypes = method2.getParameterTypes();
-                        if (!Modifier.isStatic(method2.getModifiers()) && !method2.isBridge() && parameterTypes.length == 1 && parameterTypes[0] == clsFindClass) {
-                            if (method2.getReturnType() == (i == 3 ? View.class : Void.TYPE)) {
+                        if (!Modifier.isStatic(method2.getModifiers()) && !method2.isBridge() && parameterTypes.length == z && parameterTypes[0] == clsFindClass) {
+                            if (method2.getReturnType() == (i2 == 3 ? View.class : Void.TYPE)) {
                                 if (method != null) {
                                     throw new IllegalStateException("ambiguous profile builder");
                                 }
                                 method = method2;
                             }
                         }
+                        i3++;
+                        z = true;
                     }
                     if (method == null) {
                         throw new IllegalStateException("no profile builder");
                     }
-                    XposedBridge.hookMethod(method, new ProfilePartBuilt(i == 3 ? null : field, clsFindClass2.getSimpleName(), i == 3));
+                    XposedBridge.hookMethod(method, new ProfilePartBuilt(i2 == 3 ? null : field, clsFindClass2.getSimpleName(), i2 == 3));
                     MDbg("MadnessXEngine: profile part builder " + clsFindClass2.getSimpleName() + "." + method.getName());
-                    i++;
+                    i2++;
+                    i = 6;
+                    z = true;
                 } catch (Throwable th) {
                     TraceLoad.error("MadnessXEngine:profilePartBuilder", th);
                 }
             }
             try {
-                int i3 = 0;
+                int i4 = 0;
                 for (Method method3 : XposedHelpers.findClass("com.ss.android.ugc.profile.platform.business.header.business.bio.business.signature.base.ProfileHeaderBaseSignatureComponent", classLoader).getDeclaredMethods()) {
                     Class<?>[] parameterTypes2 = method3.getParameterTypes();
                     if (!Modifier.isStatic(method3.getModifiers()) && parameterTypes2.length == 1 && parameterTypes2[0] == clsFindClass && method3.getReturnType() == View.class) {
                         XposedBridge.hookMethod(method3, new BioCenterBuilt());
-                        i3++;
+                        i4++;
                     }
                 }
-                MDbg("MadnessXEngine: bio signature builders=" + i3);
+                MDbg("MadnessXEngine: bio signature builders=" + i4);
             } catch (Throwable th2) {
                 TraceLoad.error("MadnessXEngine:bioCenter", th2);
             }
@@ -21606,7 +22712,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
         try {
             Class clsFindClass = XposedHelpers.findClass("com.bytedance.retrofit2.SsHttpCall", classLoader);
-            BaseHook mXHook = new BaseHook() {
+            XC_MethodHook xC_MethodHook = new BaseHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>>() {
                 @Override
                 protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
                     Object objCallMethod;
@@ -21656,8 +22762,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                     }
                 }
             };
-            XposedBridge.hookAllMethods(clsFindClass, "execute", mXHook);
-            XposedBridge.hookAllMethods(clsFindClass, "enqueue", mXHook);
+            XposedBridge.hookAllMethods(clsFindClass, "execute", xC_MethodHook);
+            XposedBridge.hookAllMethods(clsFindClass, "enqueue", xC_MethodHook);
             netProbeInstalled = true;
             SonicLog("net probe installed on SsHttpCall");
         } catch (Throwable th) {
@@ -21670,11 +22776,12 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             return;
         }
         try {
-            XposedBridge.hookAllMethods(XposedHelpers.findClass("ms.bd.o.k", classLoader), "b", new BaseHook() {
+            XposedBridge.hookAllMethods(XposedHelpers.findClass("ms.bd.o.k", classLoader), "b", new BaseHook<Anon11[][][]>() {
 
                 @Override
                 protected void hAfter(XC_MethodHook.MethodHookParam methodHookParam) {
                     int intValue;
+                    long jLongValue;
                     try {
                         Object[] objArr = methodHookParam.args;
                         int iIntValue2 = -1;
@@ -21694,7 +22801,16 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                 iIntValue2 = ((Integer) obj2).intValue();
                             }
                         }
-                        long jLongValue = (objArr == null || objArr.length <= 2 || !(objArr[2] instanceof Long)) ? -1L : ((Long) objArr[2]).longValue();
+                        if (objArr == null || objArr.length <= 2) {
+                            jLongValue = -1;
+                        } else {
+                            Object obj3 = objArr[2];
+                            if (obj3 instanceof Long) {
+                                jLongValue = ((Long) obj3).longValue();
+                            } else {
+                                jLongValue = -1;
+                            }
+                        }
                         String strSonicDump = "";
                         String strValueOf = (objArr == null || objArr.length <= 3) ? "" : String.valueOf(objArr[3]);
                         if (objArr != null && objArr.length > 4) {
@@ -21826,6 +22942,15 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         String strValueOf = objCallMethod2 == null ? "" : String.valueOf(objCallMethod2);
         int i = ("activity".equalsIgnoreCase(strValueOf) || "homepage_explore".equalsIgnoreCase(strValueOf)) ? 1 : 0;
         return i;
+    }
+
+    static boolean isDrawee08Mi(Class<?> cls) {
+        for (Class<?> superclass = cls; superclass != null && superclass != View.class; superclass = superclass.getSuperclass()) {
+            if ("X.08Mi".equals(superclass.getName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean isFriendUid(String str) {
@@ -22005,6 +23130,30 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         return linkedHashMap;
     }
 
+    static Class<?> kotlin2(ClassLoader classLoader) {
+        return XposedHelpers.findClass("kotlin.jvm.functions.Function2", classLoader);
+    }
+
+    static Object kotlinUnit(ClassLoader classLoader) {
+        try {
+            return XposedHelpers.getStaticObjectField(XposedHelpers.findClass("kotlin.Unit", classLoader), "INSTANCE");
+        } catch (Throwable th) {
+            Field[] declaredFields = XposedHelpers.findClass("kotlin.Unit", classLoader).getDeclaredFields();
+            int length = declaredFields.length;
+            for (int i = 0; i < length; i++) {
+                Field field = declaredFields[i];
+                if (Modifier.isStatic(field.getModifiers())) {
+                    try {
+                        field.setAccessible(true);
+                        return field.get(null);
+                    } catch (Throwable th2) {
+                    }
+                }
+            }
+            return null;
+        }
+    }
+
     static long lastReadOf(String str, ClassLoader classLoader) {
         Object obj;
         if (str != null) {
@@ -22094,12 +23243,13 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                 long jUptimeMillis2 = SystemClock.uptimeMillis();
                 if (netCfg == -1 || jUptimeMillis2 - netCfgAt >= 1000) {
                     try {
-                        SharedPreferences sharedPreferences = ((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0);
-                        blockProfile = "1".equals(sharedPreferences.getString("ghost_profile", "0"));
-                        blockOnline = "1".equals(sharedPreferences.getString("ghost", "0"));
-                        blockRead = "1".equals(sharedPreferences.getString("ghost_read", "0"));
-                        blockStory = "1".equals(sharedPreferences.getString("ghost_story", "0"));
-                        blockLive = "1".equals(sharedPreferences.getString("ghost_live", "0"));
+                        curApp();
+                        SharedPreferences sharedPreferencesTtmodSp = ttmodSp();
+                        blockProfile = "1".equals(sharedPreferencesTtmodSp.getString("ghost_profile", "0"));
+                        blockOnline = "1".equals(sharedPreferencesTtmodSp.getString("ghost", "0"));
+                        blockRead = "1".equals(sharedPreferencesTtmodSp.getString("ghost_read", "0"));
+                        blockStory = "1".equals(sharedPreferencesTtmodSp.getString("ghost_story", "0"));
+                        blockLive = "1".equals(sharedPreferencesTtmodSp.getString("ghost_live", "0"));
                         int i = netCfg;
                         int i2 = 8;
                         int i3 = (blockProfile ? 2 : 0) | (blockOnline ? 4 : 0);
@@ -22120,6 +23270,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     }
 
     static void loadNy() {
+        int i = 1;
         long jUptimeMillis = SystemClock.uptimeMillis();
         if (nyCfg == -1 || jUptimeMillis - nyLast >= 800) {
             Boolean bool = Boolean.TRUE;
@@ -22129,10 +23280,14 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             }
             threadLocal.set(Boolean.TRUE);
             try {
-                SharedPreferences sharedPreferences = ((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0);
-                nyOn = "1".equals(sharedPreferences.getString("newyear", "0"));
-                themeColor = (int) sharedPreferences.getLong("accent", 4294933018L);
-                nyCfg = nyOn ? 1 : 0;
+                curApp();
+                SharedPreferences sharedPreferencesTtmodSp = ttmodSp();
+                nyOn = "1".equals(sharedPreferencesTtmodSp.getString("newyear", "0"));
+                themeColor = (int) sharedPreferencesTtmodSp.getLong("accent", 4294933018L);
+                if (!nyOn) {
+                    i = 0;
+                }
+                nyCfg = i;
                 nyLast = jUptimeMillis;
                 threadLocal.set(Boolean.FALSE);
             } catch (Throwable th) {
@@ -22230,6 +23385,37 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static long localDay() {
         Calendar calendar = Calendar.getInstance();
         return (((long) calendar.get(1)) * 1000) + ((long) calendar.get(6));
+    }
+
+    public static int loggedAccountCount() {
+        try {
+            ClassLoader classLoader = APP_CL;
+            if (classLoader == null) {
+                return -1;
+            }
+            if (USER_STORE == null) {
+                USER_STORE = XposedHelpers.findClass("com.ss.android.ugc.aweme.user.UserStore", classLoader);
+            }
+            Object staticObjectField = XposedHelpers.getStaticObjectField(USER_STORE, "LIZ");
+            Object objCallMethod = staticObjectField == null ? null : XposedHelpers.callMethod(staticObjectField, "LIZIZ", new Object[0]);
+            if (!(objCallMethod instanceof List)) {
+                return -1;
+            }
+            int i = 0;
+            for (Object obj : (List) objCallMethod) {
+                if (obj != null) {
+                    Object objCallMethod2 = XposedHelpers.callMethod(staticObjectField, "LIZ", new Object[]{obj.toString()});
+                    Object objectField = objCallMethod2 == null ? null : XposedHelpers.getObjectField(objCallMethod2, "session");
+                    if ((objectField instanceof String) && !((String) objectField).isEmpty()) {
+                        i++;
+                    }
+                }
+            }
+            return 0;
+        } catch (Throwable th) {
+            TraceLoad.error("MadnessXEngine:accountCount", th);
+            return -1;
+        }
     }
 
     static boolean looksLikeAnim(String str) {
@@ -23354,6 +24540,70 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         MDbg("MadnessXEngine: native toast skipped: no resumed Activity");
     }
 
+    static String nativeUnlike(ClassLoader classLoader, String str) {
+        Method method;
+        Object objNewInstance;
+        try {
+            Field[] declaredFields = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.assem.digg.VideoDiggVM", classLoader).getDeclaredFields();
+            int length = declaredFields.length;
+            int i = 0;
+            while (true) {
+                method = null;
+                if (i >= length) {
+                    objNewInstance = null;
+                    break;
+                }
+                try {
+                    Class<?> type = declaredFields[i].getType();
+                    if (!type.isInterface() && !type.isPrimitive() && type.getMethod("getOperator", new Class[0]) != null) {
+                        Constructor<?> declaredConstructor = type.getDeclaredConstructor(new Class[0]);
+                        declaredConstructor.setAccessible(true);
+                        objNewInstance = declaredConstructor.newInstance(new Object[0]);
+                        break;
+                    }
+                } catch (Throwable th) {
+                }
+                i++;
+            }
+            if (objNewInstance == null) {
+                return "unavailable: no holder";
+            }
+            Object objCallMethod = XposedHelpers.callMethod(objNewInstance, "getOperator", new Object[0]);
+            for (Method method2 : objCallMethod.getClass().getMethods()) {
+                Class<?>[] parameterTypes = method2.getParameterTypes();
+                if (parameterTypes.length == 3 && parameterTypes[0] == Map.class && parameterTypes[1].isInterface() && parameterTypes[2] == kotlin2(classLoader)) {
+                    method = method2;
+                }
+            }
+            if (method == null) {
+                return "unavailable: no operator method";
+            }
+            HashMap map = new HashMap();
+            map.put("aweme_id", str);
+            map.put("type", "0");
+            map.put("channel_id", "0");
+            map.put("enter_from", "personal_homepage");
+            map.put("friends_upvote", "false");
+            CountDownLatch countDownLatch = new CountDownLatch(1);
+            String[] strArr = {"timeout"};
+            Anon6 anonymousClass6 = new Anon6(strArr, countDownLatch, classLoader);
+            Object objNewProxyInstance = Proxy.newProxyInstance(classLoader, new Class[]{method.getParameterTypes()[1]}, anonymousClass6);
+            Object objNewProxyInstance2 = Proxy.newProxyInstance(classLoader, new Class[]{method.getParameterTypes()[2]}, anonymousClass6);
+            method.setAccessible(true);
+            method.invoke(objCallMethod, map, objNewProxyInstance, objNewProxyInstance2);
+            countDownLatch.await(20L, TimeUnit.SECONDS);
+            MDbg("MadnessXEngine: LIKES native delete item=" + str + " -> " + strArr[0]);
+            try {
+                XposedHelpers.callMethod(objNewInstance, "release", new Object[0]);
+            } catch (Throwable th2) {
+            }
+            return strArr[0];
+        } catch (Throwable th3) {
+            TraceLoad.error("MadnessXEngine:nativeUnlike", th3);
+            return "unavailable: " + th3;
+        }
+    }
+
     static boolean nativeVideoRoot(View view) {
         for (Class<?> superclass = view.getClass(); superclass != null; superclass = superclass.getSuperclass()) {
             if ("com.ss.android.ugc.aweme.feed.VideoViewCellRootView".equals(superclass.getName())) {
@@ -23591,6 +24841,22 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         return calendar.getTimeInMillis();
     }
 
+    static TextView nickView(View view, Object obj) {
+        Object objTryCall = tryCall(obj, "getAuthor");
+        Object objTryCall2 = objTryCall == null ? null : tryCall(objTryCall, "getNickname");
+        if (objTryCall2 != null && objTryCall2.toString().length() != 0) {
+            String string = objTryCall2.toString();
+            for (int i = 0; i < 6 && view != null; i++) {
+                TextView textViewFindText = findText(view, string, 0);
+                if (textViewFindText != null) {
+                    return textViewFindText;
+                }
+                view = view.getParent() instanceof View ? (View) view.getParent() : null;
+            }
+        }
+        return null;
+    }
+
     static Object onScreenAweme(View view) {
         ArrayList arrayList;
         View view2;
@@ -23689,6 +24955,46 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             }
             return false;
         }
+    }
+
+    static String[] otherAccount(String str) {
+        try {
+            ClassLoader classLoader = APP_CL;
+            if (classLoader == null) {
+                return null;
+            }
+            if (USER_STORE == null) {
+                USER_STORE = XposedHelpers.findClass("com.ss.android.ugc.aweme.user.UserStore", classLoader);
+            }
+            Object staticObjectField = XposedHelpers.getStaticObjectField(USER_STORE, "LIZ");
+            if (staticObjectField == null) {
+                return null;
+            }
+            Object objCallMethod = XposedHelpers.callMethod(staticObjectField, "LIZIZ", new Object[0]);
+            if (!(objCallMethod instanceof List)) {
+                return null;
+            }
+            String str2 = SELF_UID;
+            for (Object obj : (List) objCallMethod) {
+                if (obj != null) {
+                    String string = obj.toString();
+                    if (str2 == null || !string.equals(str2)) {
+                        if (str == null || !string.equals(str)) {
+                            Object objCallMethod2 = XposedHelpers.callMethod(staticObjectField, "LIZ", new Object[]{string});
+                            if (objCallMethod2 != null) {
+                                Object objectField = XposedHelpers.getObjectField(objCallMethod2, "session");
+                                if ((objectField instanceof String) && !((String) objectField).isEmpty()) {
+                                    return new String[]{string, (String) objectField};
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable th) {
+            TraceLoad.error("MadnessXEngine:otherAccount", th);
+        }
+        return null;
     }
 
     static String outlierLabel(Object obj) {
@@ -24004,7 +25310,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static boolean prefBool(String str) {
         try {
-            boolean zEquals = "1".equals(((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0).getString(str, "0"));
+            curApp();
+            boolean zEquals = "1".equals(ttmodSp().getString(str, "0"));
             return zEquals;
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:2889", th);
@@ -24014,7 +25321,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static boolean prefEq(String str, String str2) {
         try {
-            boolean zEquals = str2.equals(((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0).getString(str, "0"));
+            curApp();
+            boolean zEquals = str2.equals(ttmodSp().getString(str, "0"));
             return zEquals;
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:4720", th);
@@ -24024,7 +25332,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static boolean prefOnByDefault(String str) {
         try {
-            boolean zEquals = "1".equals(((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0).getString(str, "1"));
+            curApp();
+            boolean zEquals = "1".equals(ttmodSp().getString(str, "1"));
             return zEquals;
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:4731", th);
@@ -24033,11 +25342,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     }
 
     static boolean prefOnDefault(String str, boolean z) {
-        int i = 1;
         try {
-            if ((z ? "0" : "1").equals(((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0).getString(str, z ? "1" : "0"))) {
-                i = 0;
-            }
+            int i = !(z ? "0" : "1").equals(((Context) curApp()).getSharedPreferences("ttmod", 0).getString(str, z ? "1" : "0")) ? 1 : 0;
             return i;
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:6358", th);
@@ -24047,7 +25353,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static String prefStr(String str, String str2) {
         try {
-            return ((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0).getString(str, str2);
+            curApp();
+            return ttmodSp().getString(str, str2);
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:4725", th);
             return str2;
@@ -24723,14 +26030,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
         if (!z2) {
             if (z) {
-                if (zContains) {
-                    str2 = "net_op_name";
-                } else {
-                    str2 = "sim_op_name";
-                }
-                return str2;
-            }
-            if (zContains) {
+                str2 = zContains ? "net_op_name" : "sim_op_name";
+            } else if (zContains) {
                 str2 = "net_country";
             }
             return str2;
@@ -24752,23 +26053,24 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     }
 
     static void registerDeferredHooks(ClassLoader classLoader) {
-        SharedPreferences sharedPreferences;
+        SharedPreferences sharedPreferencesTtmodSp;
         if (deferredDone) {
             return;
         }
         deferredDone = true;
         try {
-            sharedPreferences = ((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0);
+            curApp();
+            sharedPreferencesTtmodSp = ttmodSp();
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:2338", th);
-            sharedPreferences = null;
+            sharedPreferencesTtmodSp = null;
         }
-        initNativeRegion(sharedPreferences);
-        boolean z = sharedPreferences != null && "1".equals(sharedPreferences.getString("newyear", "0"));
-        boolean z2 = sharedPreferences != null && "1".equals(sharedPreferences.getString("comment_time", "0"));
-        boolean z3 = sharedPreferences != null && "1".equals(sharedPreferences.getString("pub_date", "0"));
-        boolean z4 = sharedPreferences != null && "1".equals(sharedPreferences.getString("net_time", "0"));
-        MDbg("MadnessXEngine: deferred hooks ny=" + z + " cmt=" + z2 + " pub=" + z3 + " net=" + z4 + " anim=" + (sharedPreferences != null && "1".equals(sharedPreferences.getString("anim_tune", "0"))));
+        initNativeRegion(sharedPreferencesTtmodSp);
+        boolean z = sharedPreferencesTtmodSp != null && "1".equals(sharedPreferencesTtmodSp.getString("newyear", "0"));
+        boolean z2 = sharedPreferencesTtmodSp != null && "1".equals(sharedPreferencesTtmodSp.getString("comment_time", "0"));
+        boolean z3 = sharedPreferencesTtmodSp != null && "1".equals(sharedPreferencesTtmodSp.getString("pub_date", "0"));
+        boolean z4 = sharedPreferencesTtmodSp != null && "1".equals(sharedPreferencesTtmodSp.getString("net_time", "0"));
+        MDbg("MadnessXEngine: deferred hooks ny=" + z + " cmt=" + z2 + " pub=" + z3 + " net=" + z4 + " anim=" + (sharedPreferencesTtmodSp != null && "1".equals(sharedPreferencesTtmodSp.getString("anim_tune", "0"))));
         try {
             XposedBridge.hookAllMethods(ContentResolver.class, "insert", new MediaFolder());
         } catch (Throwable th2) {
@@ -24946,6 +26248,48 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
         if (profileMirrorApply.mine) {
             myProfileApplyRef = new WeakReference<>(profileMirrorApply);
+        }
+    }
+
+    static boolean relAgeAgrees(CharSequence charSequence, long j) {
+        int i;
+        long j2;
+        long jCurrentTimeMillis = (System.currentTimeMillis() - j) / 1000;
+        int i2 = 2;
+        if (jCurrentTimeMillis < -120) {
+            return false;
+        }
+        String lowerCase = charSequence.toString().toLowerCase(Locale.ROOT);
+        Matcher matcher = Pattern.compile("(\\d+)\\s*([a-zа-яёіїє]+)").matcher(lowerCase);
+        while (true) {
+            if (!matcher.find()) {
+                if (lowerCase.contains("только") || lowerCase.contains("щойно") || lowerCase.contains("just")) {
+                    int i3 = jCurrentTimeMillis < 600 ? 1 : 0;
+                    return i3;
+                }
+                if (!lowerCase.contains("вчера") && !lowerCase.contains("вчора") && !lowerCase.contains("yesterday")) {
+                    return true;
+                }
+                i = jCurrentTimeMillis >= 172800 ? 0 : 1;
+                return i;
+            }
+            String strGroup = matcher.group(i2);
+            if (strGroup.startsWith("с") || strGroup.startsWith("s")) {
+                j2 = 1;
+            } else if (strGroup.startsWith("мин") || strGroup.startsWith("хв") || strGroup.equals("m") || strGroup.startsWith("min")) {
+                j2 = 60;
+            } else if (strGroup.startsWith("ч") || strGroup.startsWith("год") || strGroup.startsWith("h")) {
+                j2 = 3600;
+            } else if (strGroup.startsWith("д") || strGroup.startsWith("d")) {
+                j2 = 86400;
+            } else if (strGroup.startsWith("нед") || strGroup.startsWith("тиж") || strGroup.startsWith("w")) {
+                j2 = 604800;
+            } else {
+                i2 = 2;
+            }
+            long j3 = Long.parseLong(matcher.group(1));
+            i = (jCurrentTimeMillis < ((j3 - 1) * j2) - 60 || jCurrentTimeMillis > ((j3 + 1) * j2) + 60) ? 0 : 1;
+            return i;
         }
     }
 
@@ -25201,6 +26545,35 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         return null;
     }
 
+    static boolean responseHasUser(Object obj) {
+        if (obj == null) {
+            return false;
+        }
+        try {
+            Object objCallMethod = XposedHelpers.callMethod(obj, "body", new Object[0]);
+            if (objCallMethod == null) {
+                return false;
+            }
+            if (USER_CLASS == null && APP_CL != null) {
+                USER_CLASS = XposedHelpers.findClass("com.ss.android.ugc.aweme.profile.model.User", APP_CL);
+            }
+            if (USER_CLASS != null && USER_CLASS.isInstance(objCallMethod)) {
+                return true;
+            }
+            for (Field field : objCallMethod.getClass().getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers()) && USER_CLASS != null && USER_CLASS.isAssignableFrom(field.getType())) {
+                    field.setAccessible(true);
+                    if (field.get(objCallMethod) != null) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (Throwable th) {
+            return false;
+        }
+    }
+
     static void retryCommunityTabs(final ClassLoader classLoader) {
         try {
             Handler handler = new Handler(Looper.getMainLooper());
@@ -25289,6 +26662,36 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         String lowerCase = str.toLowerCase(Locale.US);
         int i = (lowerCase.equals("/system/bin/su") || lowerCase.equals("/system/xbin/su") || lowerCase.equals("/sbin/su") || lowerCase.equals("/su/bin/su") || lowerCase.contains("/magisk") || lowerCase.contains("supersu") || lowerCase.contains("superuser") || lowerCase.contains("kingroot") || lowerCase.contains("easyroot") || lowerCase.contains("user2root") || lowerCase.contains("/busybox") || lowerCase.endsWith("/daemonsu") || lowerCase.contains("xposed") || lowerCase.contains("lsposed") || lowerCase.contains("frida-server")) ? 1 : 0;
         return i;
+    }
+
+    static void roundAvatarOutlines(View view, int i, int i2) {
+        int i3 = 0;
+        if (i2 > 6) {
+            return;
+        }
+        if (view.getClipToOutline()) {
+            Object tag = view.getTag(2131561146);
+            if (!(tag instanceof Integer) || ((Integer) tag).intValue() != i) {
+                view.setTag(2131561146, Integer.valueOf(i));
+                ViewOutlineProvider outlineProvider = view.getOutlineProvider();
+                AvatarOutline avatarOutline = AVATAR_OUTLINE;
+                if (outlineProvider != avatarOutline) {
+                    view.setOutlineProvider(avatarOutline);
+                }
+                view.invalidateOutline();
+            }
+        }
+        if (!(view instanceof ViewGroup)) {
+            return;
+        }
+        while (true) {
+            ViewGroup viewGroup = (ViewGroup) view;
+            if (i3 >= viewGroup.getChildCount()) {
+                return;
+            }
+            roundAvatarOutlines(viewGroup.getChildAt(i3), i, 1 + i2);
+            i3++;
+        }
     }
 
     static boolean roundGlobalOn() {
@@ -25621,7 +27024,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         bArr[29] = 25;
         bArr[30] = -127;
         bArr[31] = 99;
-        new Thread(new Anon12(bArr), "sonic-keyscan").start();
+        new Thread(new Anon14(bArr), "sonic-keyscan").start();
     }
 
     public static void scheduleAlarm() {
@@ -25692,7 +27095,55 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
         schedulerStarted = true;
         try {
-            new Handler(Looper.getMainLooper()).postDelayed(new Anon8(), 1800L);
+            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    String str;
+                    long jBegin = TraceLoad.begin();
+                    try {
+                        if (MadnessXEngine.appCtx() == null) {
+                            MadnessXEngine.schedulerStarted = false;
+                            MadnessXEngine.schedulerBootstrap();
+                            str = "MadnessXEngine.AnchorAlarm.run";
+                        } else {
+                            if (MadnessXEngine.autoEnabled()) {
+                                try {
+                                    MadnessXEngine.loadStreaks();
+                                    MadnessXEngine.loadUsers();
+                                    MadnessXEngine.loadConvMeta();
+                                } catch (Throwable th) {
+                                    TraceLoad.error("MadnessXEngine:477", th);
+                                }
+                                try {
+                                    MadnessXEngine.scheduleAlarm();
+                                    MadnessXEngine.watchStreakPrefs();
+                                } catch (Throwable th2) {
+                                    TraceLoad.error("MadnessXEngine:478", th2);
+                                }
+                                try {
+                                    new Handler(Looper.getMainLooper()).postDelayed(new CatchUp(), 25000L);
+                                } catch (Throwable th3) {
+                                    TraceLoad.error("MadnessXEngine:479", th3);
+                                }
+                                try {
+                                    MadnessXEngine.startAutoTick();
+                                } catch (Throwable th4) {
+                                    TraceLoad.error("MadnessXEngine:480", th4);
+                                }
+                                MadnessXEngine.SLog("scheduler bootstrapped (auto on)");
+                                TraceLoad.end("MadnessXEngine.AnchorAlarm.run", jBegin);
+                                return;
+                            }
+                            MadnessXEngine.schedulerStarted = false;
+                            str = "MadnessXEngine.AnchorAlarm.run";
+                        }
+                        TraceLoad.end(str, jBegin);
+                    } catch (Throwable th5) {
+                        TraceLoad.end("MadnessXEngine.AnchorAlarm.run", jBegin);
+                        throw th5;
+                    }
+                }
+            }, 1800L);
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:486", th);
             schedulerStarted = false;
@@ -26328,11 +27779,73 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static SharedPreferences sp() {
         try {
-            return ((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0);
+            curApp();
+            return ttmodSp();
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:507", th);
             return null;
         }
+    }
+
+    static void squareDrawee(View view) {
+        Method method;
+        int iAvatarRoundPct = avatarRoundPct();
+        Object tag = view.getTag(2131561158);
+        if ((tag instanceof Integer) && ((Integer) tag).intValue() == iAvatarRoundPct) {
+            return;
+        }
+        view.setTag(2131561158, Integer.valueOf(iAvatarRoundPct));
+        try {
+            Object objCallMethod = XposedHelpers.callMethod(view, "getHierarchy", new Object[0]);
+            Object objInvoke = null;
+            if (objCallMethod != null) {
+                method = null;
+                for (Class<?> superclass = objCallMethod.getClass(); superclass != null && superclass != Object.class; superclass = superclass.getSuperclass()) {
+                    for (Method method2 : superclass.getDeclaredMethods()) {
+                        Class<?>[] parameterTypes = method2.getParameterTypes();
+                        if (parameterTypes.length == 0 && method2.getReturnType().getName().equals("X.09YY")) {
+                            method2.setAccessible(true);
+                            if (objInvoke == null) {
+                                objInvoke = method2.invoke(objCallMethod, new Object[0]);
+                            }
+                        } else if (parameterTypes.length == 1 && parameterTypes[0].getName().equals("X.09YY") && method2.getReturnType() == Void.TYPE) {
+                            method2.setAccessible(true);
+                            method = method2;
+                        }
+                    }
+                }
+            } else {
+                method = null;
+            }
+            if (objInvoke == null && objCallMethod != null) {
+                for (Class<?> superclass2 = objCallMethod.getClass(); superclass2 != null && superclass2 != Object.class && objInvoke == null; superclass2 = superclass2.getSuperclass()) {
+                    for (Field field : superclass2.getDeclaredFields()) {
+                        if (field.getType().getName().equals("X.09YY")) {
+                            field.setAccessible(true);
+                            objInvoke = field.get(objCallMethod);
+                            if (objInvoke != null) {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            if (objInvoke != null && method != null) {
+                Field declaredField = objInvoke.getClass().getDeclaredField("LIZIZ");
+                declaredField.setAccessible(true);
+                declaredField.setBoolean(objInvoke, iAvatarRoundPct >= 100);
+                method.invoke(objCallMethod, objInvoke);
+            }
+        } catch (Throwable th) {
+            TraceLoad.error("MadnessXEngine:squareDrawee", th);
+        }
+        if (iAvatarRoundPct >= 100) {
+            view.setClipToOutline(false);
+            return;
+        }
+        view.setOutlineProvider(AVATAR_OUTLINE);
+        view.setClipToOutline(true);
+        view.invalidateOutline();
     }
 
     static void startAutoTick() {
@@ -26776,6 +28289,38 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         return iMin;
     }
 
+    static boolean streakFlameLit(String str) {
+        String str2;
+        try {
+            String[] strArr = STREAKS.get(str);
+            if (strArr != null && strArr.length >= 7 && (str2 = strArr[4]) != null && str2.length() != 0) {
+                long jTsMs = tsMs(Long.parseLong(strArr[5]));
+                long jTsMs2 = tsMs(Long.parseLong(strArr[6]));
+                long jCurrentTimeMillis = System.currentTimeMillis();
+                if (jTsMs > 0 && jTsMs2 > jTsMs && jCurrentTimeMillis >= jTsMs && jCurrentTimeMillis < jTsMs2) {
+                    int i = 0;
+                    for (String str3 : strArr[4].split(",")) {
+                        int iIndexOf = str3.indexOf(61);
+                        if (iIndexOf > 0) {
+                            long jTsMs3 = tsMs(Long.parseLong(str3.substring(iIndexOf + 1)));
+                            if (jTsMs3 < jTsMs || jTsMs3 >= jTsMs2) {
+                                return false;
+                            }
+                            i++;
+                        }
+                    }
+                    int i2 = i >= 2 ? 1 : 0;
+                    return i2;
+                }
+                return false;
+            }
+            return false;
+        } catch (Throwable th) {
+            TraceLoad.error("MadnessXEngine:streakFlameLit", th);
+            return false;
+        }
+    }
+
     public static boolean streakHasTemplate() {
         try {
             SharedPreferences sharedPreferencesSp = sp();
@@ -27078,8 +28623,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                 i3++;
             } else {
                 i2 = i;
-                if ("1".equals(sharedPreferencesSp.getString("sc_smart_" + str2, "")) && streakDoneByMe(str2)) {
-                    SLog("smart: " + str2 + " already extended today -> skip");
+                if ("1".equals(sharedPreferencesSp.getString("sc_smart_" + str2, "")) && streakFlameLit(str2)) {
+                    SLog("smart: " + str2 + " flame lit -> skip");
                     markStreakSent(str2);
                     i3++;
                 } else {
@@ -27381,6 +28926,37 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
     }
 
+    static String swapSession(String str, String str2, String str3) {
+        StringBuilder sbAppend;
+        if (str == null || str.isEmpty()) {
+            return str;
+        }
+        String[] strArrSplit = str.split(";");
+        StringBuilder sb = new StringBuilder();
+        for (String str4 : strArrSplit) {
+            String strTrim = str4.trim();
+            int iIndexOf = strTrim.indexOf(61);
+            String lowerCase = iIndexOf >= 0 ? strTrim.substring(0, iIndexOf).toLowerCase() : strTrim.toLowerCase();
+            if (lowerCase.equals("sessionid") || lowerCase.equals("sessionid_ss") || lowerCase.equals("sid_tt") || lowerCase.equals("sid_guard")) {
+                sbAppend = new StringBuilder().append(strTrim.substring(0, iIndexOf + 1)).append(str3);
+            } else {
+                if (lowerCase.equals("uid_tt") || lowerCase.equals("uid_tt_ss")) {
+                    sbAppend = new StringBuilder().append(strTrim.substring(0, iIndexOf + 1)).append(str2);
+                }
+                if (sb.length() > 0) {
+                    sb.append("; ");
+                }
+                sb.append(strTrim);
+            }
+            strTrim = sbAppend.toString();
+            if (sb.length() > 0) {
+                sb.append("; ");
+            }
+            sb.append(strTrim);
+        }
+        return sb.toString();
+    }
+
     static String systemRegionKey(String str) {
         if (str == null) {
             return null;
@@ -27508,9 +29084,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
     static Drawable timeCapsule() {
         Drawable.ConstantState constantState = barCapsuleProto;
         if (constantState != null) {
-            Drawable drawableMutate = constantState.newDrawable().mutate();
-            drawableMutate.setColorFilter(new PorterDuffColorFilter(Integer.MIN_VALUE, PorterDuff.Mode.SRC_IN));
-            return drawableMutate;
+            return constantState.newDrawable().mutate();
         }
         GradientDrawable gradientDrawable = new GradientDrawable();
         gradientDrawable.setColor(Integer.MIN_VALUE);
@@ -27520,7 +29094,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static void toast(String str) {
         try {
-            new Handler(Looper.getMainLooper()).post(new ToastRun((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0]), uiTr(str)));
+            new Handler(Looper.getMainLooper()).post(new ToastRun((Context) curApp(), uiTr(str)));
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:609", th);
         }
@@ -27678,6 +29252,20 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         return (j <= 0 || j >= 100000000000L) ? j : j * 1000;
     }
 
+    static SharedPreferences ttmodSp() {
+        SharedPreferences sharedPreferences = TTMOD;
+        if (sharedPreferences != null) {
+            return sharedPreferences;
+        }
+        Object objCurApp = curApp();
+        if (objCurApp == null) {
+            throw new IllegalStateException("no app yet");
+        }
+        SharedPreferences sharedPreferences2 = ((Context) objCurApp).getSharedPreferences("ttmod", 0);
+        TTMOD = sharedPreferences2;
+        return sharedPreferences2;
+    }
+
     static Object tuxIconOf(Object obj) {
         try {
             for (Class<?> superclass = obj.getClass(); superclass != null && superclass != Object.class; superclass = superclass.getSuperclass()) {
@@ -27711,7 +29299,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
 
     static boolean typingOffPref() {
         try {
-            boolean zEquals = "1".equals(((Context) XposedHelpers.callStaticMethod(Class.forName("android.app.ActivityThread"), "currentApplication", new Object[0])).getSharedPreferences("ttmod", 0).getString("ghost_typing", "0"));
+            boolean zEquals = "1".equals(((Context) curApp()).getSharedPreferences("ttmod", 0).getString("ghost_typing", "0"));
             return zEquals;
         } catch (Throwable th) {
             TraceLoad.error("MadnessXEngine:2469", th);
@@ -27833,6 +29421,20 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             }
         }
         return null;
+    }
+
+    static String uriParam(String str, String str2) {
+        try {
+            int iIndexOf = str.indexOf(str2 + "=");
+            if (iIndexOf < 0) {
+                return null;
+            }
+            int length = iIndexOf + str2.length() + 1;
+            int iIndexOf2 = str.indexOf(38, length);
+            return iIndexOf2 < 0 ? str.substring(length) : str.substring(length, iIndexOf2);
+        } catch (Throwable th) {
+            return null;
+        }
     }
 
     static String urlFrom(Object obj) {
@@ -28218,30 +29820,29 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         Method[] declaredMethods3;
         int length3;
         int i9;
-        int i10;
         Class<?>[] parameterTypes2;
         Method[] declaredMethods4;
         int length4;
-        int i11;
+        int i10;
         Class<?>[] parameterTypes3;
         Method[] declaredMethods5;
         int length5;
-        int i12;
+        int i11;
         Class<?>[] parameterTypes4;
         Method[] methodArr;
         Method[] methodArr2;
         Method[] declaredMethods6;
         int length6;
-        int i13;
+        int i12;
         Method method3;
         Method[] declaredMethods7;
         int length7;
-        int i14;
+        int i13;
         Method declaredMethod;
         Class<?>[] parameterTypes5;
         Method[] declaredMethods8;
         int length8;
-        int i15;
+        int i14;
         Method method4;
         char c = 0;
         boolean z = false;
@@ -28293,8 +29894,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
         for (String str2 : VIDEO_CLASSES) {
             String[] strArr5 = {"getDownloadAddr", "getNewDownloadAddr", "getUIAlikeDownloadAddr", "getDownloadNoWatermarkAddr", "getCaptionDownloadAddr", "getDownloadSuffixLogoAddr", "getSuffixLogoAddr", "getDownloadAddrWithoutWatermark"};
-            for (int i16 = 0; i16 < 8; i16++) {
-                String str3 = strArr5[i16];
+            for (int i15 = 0; i15 < 8; i15++) {
+                String str3 = strArr5[i15];
                 try {
                     XposedHelpers.findAndHookMethod(str2, classLoader, str3, new Object[]{new NoWatermark(str3)});
                     MDbg("MadnessXEngine: hooked " + str2 + "." + str3);
@@ -28353,17 +29954,17 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         }
         try {
             String[][] strArr6 = {new String[]{"X.03k0", "LIZ"}, new String[]{"X.04HX", "LIZIZ"}};
-            int i17 = 0;
-            for (int i18 = 0; i18 < 2; i18++) {
-                String[] strArr7 = strArr6[i18];
+            int i16 = 0;
+            for (int i17 = 0; i17 < 2; i17++) {
+                String[] strArr7 = strArr6[i17];
                 try {
                     XposedBridge.hookAllMethods(XposedHelpers.findClass(strArr7[0], classLoader), strArr7[1], new FontResolveSwap());
-                    i17++;
+                    i16++;
                 } catch (Throwable th13) {
                     TraceLoad.error("MadnessXEngine:1446", th13);
                 }
             }
-            MDbg("MadnessXEngine: hooked TikTok font resolver x" + i17 + " (custom UI font)");
+            MDbg("MadnessXEngine: hooked TikTok font resolver x" + i16 + " (custom UI font)");
         } catch (Throwable th14) {
             TraceLoad.error("MadnessXEngine:1449", th14);
             MDbg("MadnessXEngine: no font resolver hook (" + th14 + ")");
@@ -28383,7 +29984,7 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             } catch (Throwable th16) {
                 TraceLoad.error("MadnessXEngine:tuxItem", th16);
             }
-            XposedBridge.hookAllMethods(TextView.class, "setText", new StatusText());
+            XposedHelpers.findAndHookMethod(TextView.class, "setText", new Object[]{CharSequence.class, TextView.BufferType.class, Boolean.TYPE, Integer.TYPE, new StatusText()});
             MDbg("MadnessXEngine: hooked all TextView.setText overloads (source rewrite)");
         } catch (Throwable th17) {
             TraceLoad.error("MadnessXEngine:1463", th17);
@@ -28401,8 +30002,8 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             XposedBridge.hookAllMethods(clsFindClass9, "play", introHold);
             XposedBridge.hookAllMethods(clsFindClass9, "start", introHold);
             String[] strArr8 = {"pause", "stop", "release"};
-            for (int i19 = 0; i19 < 3; i19++) {
-                XposedBridge.hookAllMethods(clsFindClass9, strArr8[i19], introHold);
+            for (int i18 = 0; i18 < 3; i18++) {
+                XposedBridge.hookAllMethods(clsFindClass9, strArr8[i18], introHold);
             }
             IntroHold.startWatch();
             MDbg("MadnessXEngine: hooked TTVideoEngine (intro hold)");
@@ -28412,15 +30013,15 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             MDbg("MadnessXEngine: no TTVideoEngine intro hold (" + th19 + ")");
         }
         try {
-            int i20 = 0;
+            int i19 = 0;
             for (Method method5 : XposedHelpers.findClass("com.ss.android.ugc.aweme.main.assems.mainfragment.BottomTabAssemBase", classLoader).getDeclaredMethods()) {
                 if (method5.getParameterTypes().length == 0 && method5.getReturnType() == ViewGroup.class) {
                     XposedBridge.hookMethod(method5, new NativeBottomTabs());
-                    i20++;
+                    i19++;
                     MDbg("MadnessXEngine: hooked native BottomTabAssemBase." + method5.getName() + " (Modern Bar)");
                 }
             }
-            if (i20 == 0) {
+            if (i19 == 0) {
                 MDbg("MadnessXEngine: BottomTabAssemBase has no ViewGroup getter (Modern Bar)");
             }
         } catch (Throwable th20) {
@@ -28430,22 +30031,22 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
         installNativeAvatarCountry(classLoader);
         installRepostTime(classLoader);
         try {
-            int i21 = 0;
+            int i20 = 0;
             for (Method method6 : XposedHelpers.findClass("X.19vl", classLoader).getDeclaredMethods()) {
                 Class<?>[] parameterTypes6 = method6.getParameterTypes();
                 if (Modifier.isStatic(method6.getModifiers()) && parameterTypes6.length == 3 && parameterTypes6[0] == String.class && parameterTypes6[1] == String.class && parameterTypes6[2] == List.class && method6.getReturnType() == ClipData.class) {
                     XposedBridge.hookMethod(method6, new CommentCopyNoUser());
-                    i21++;
+                    i20++;
                 }
             }
-            MDbg("MadnessXEngine: comment copy builder hooked x" + i21);
+            MDbg("MadnessXEngine: comment copy builder hooked x" + i20);
         } catch (Throwable th21) {
             TraceLoad.error("MadnessXEngine:commentClip", th21);
         }
         try {
             String[] strArr9 = {"BaseSingleChatTitleBarRightAssem", "QuickTitleBarRightAssem"};
-            for (int i22 = 0; i22 < 2; i22++) {
-                String str4 = strArr9[i22];
+            for (int i21 = 0; i21 < 2; i21++) {
+                String str4 = strArr9[i21];
                 try {
                     XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.chatroom.common.titlebar." + str4, classLoader), "onViewCreated", new ChatNudgeMount());
                     MDbg("MadnessXEngine: chat nudge hooked " + str4);
@@ -28481,9 +30082,9 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.ui.adapter.MessageListLongPressAssem", classLoader), "zW", new StickerDlAction(classLoader));
             XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.ui.adapter.MessageListLongPressAssem", classLoader), "zW", new ReadNowAction(classLoader));
             String[] strArr10 = {"X.0zea", "X.0zeZ"};
-            for (int i23 = 0; i23 < 2; i23++) {
+            for (int i22 = 0; i22 < 2; i22++) {
                 try {
-                    XposedBridge.hookAllMethods(XposedHelpers.findClass(strArr10[i23], classLoader), "onBindViewHolder", new StickerDlIcon());
+                    XposedBridge.hookAllMethods(XposedHelpers.findClass(strArr10[i22], classLoader), "onBindViewHolder", new StickerDlIcon());
                 } catch (Throwable th27) {
                     TraceLoad.error("MadnessXEngine:1560", th27);
                 }
@@ -28497,275 +30098,93 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
             MDbg("MadnessXEngine: no long-press panel (" + th28 + ")");
         }
         try {
-            Class clsFindClass11 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.Aweme", classLoader);
-            UnlockDownloadModel unlockDownloadModel = new UnlockDownloadModel();
-            String[] strArr11 = {"isPreventDownload", "setPreventDownload"};
-            for (int i24 = 0; i24 < 2; i24++) {
-                try {
-                    XposedBridge.hookAllMethods(clsFindClass11, strArr11[i24], unlockDownloadModel);
-                } catch (Throwable th29) {
-                    TraceLoad.error("MadnessXEngine:1573", th29);
-                }
-            }
             try {
-                XposedBridge.hookAllMethods(clsFindClass11, "getVideo", new VideoOwnerCapture());
-            } catch (Throwable th30) {
-                TraceLoad.error("MadnessXEngine:1577", th30);
-            }
-            UnlockDownloadAclFix unlockDownloadAclFix = new UnlockDownloadAclFix();
-            String[] strArr12 = {"getDownloadGeneral", "getDownloadSharePanel", "getDownloadMaskPanel", "getVideoControl", "getAwemeACLShareInfo"};
-            for (int i25 = 0; i25 < 5; i25++) {
                 try {
-                    XposedBridge.hookAllMethods(clsFindClass11, strArr12[i25], unlockDownloadAclFix);
-                } catch (Throwable th31) {
-                    TraceLoad.error("MadnessXEngine:1580", th31);
-                }
-            }
-            try {
-                Class clsFindClass12 = XposedHelpers.findClass("X.0GEB", classLoader);
-                SaveActionOpen saveActionOpen = new SaveActionOpen();
-                int i26 = 0;
-                for (Method method7 : clsFindClass12.getDeclaredMethods()) {
-                    if (method7.getParameterTypes().length == 0 && (method7.getReturnType() == Boolean.TYPE || method7.getReturnType() == Integer.TYPE)) {
-                        XposedBridge.hookMethod(method7, saveActionOpen);
-                        i26++;
-                    }
-                }
-                MDbg("MadnessXEngine: save action X.0GEB overridden x" + i26);
-            } catch (Throwable th32) {
-                TraceLoad.error("MadnessXEngine:1587", th32);
-                MDbg("MadnessXEngine: no save action (" + th32 + ")");
-            }
-            try {
-                Class clsFindClass13 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.AwemeACLShare", classLoader);
-                String[] strArr13 = {"getDownloadGeneral", "getDownloadSharePanel", "getDownloadMaskPanel"};
-                for (int i27 = 0; i27 < 3; i27++) {
-                    try {
-                        XposedBridge.hookAllMethods(clsFindClass13, strArr13[i27], unlockDownloadAclFix);
-                    } catch (Throwable th33) {
-                        TraceLoad.error("MadnessXEngine:1590", th33);
-                    }
-                }
-            } catch (Throwable th34) {
-                TraceLoad.error("MadnessXEngine:1590", th34);
-                declaredMethods8 = XposedHelpers.findClass("com.ss.android.ugc.trill.download.protocol.muteaudio.AwemeVideoMuteAudioAbilityProtocol", classLoader).getDeclaredMethods();
-                length8 = declaredMethods8.length;
-                int i28 = 0;
-                for (i15 = 0; i15 < length8; i15++) {
-                    method4 = declaredMethods8[i15];
-                    if (method4.getParameterTypes().length != 0) {
-                    }
-                }
-                MDbg("MadnessXEngine: download mute-audio step disabled x" + i28);
-                MDbg("MadnessXEngine: hooked native video download gate (preventDownload + download ACL + VideoControl)");
-                XposedHelpers.findAndHookMethod("com.bytedance.tux.sheet.actionsheet.TuxActionSheet", classLoader, "onCreateView", new Object[]{LayoutInflater.class, ViewGroup.class, Bundle.class, new DlChoiceQualities(classLoader)});
-                MDbg("MadnessXEngine: hooked TuxActionSheet (download choice -> qualities)");
-                XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.homepage.ui.view.tab.top.MainTabStrip", classLoader), new TopTabsHide());
-                MDbg("MadnessXEngine: hooked MainTabStrip (hide top tabs)");
-                installNativeAuthorRows(classLoader);
-                ExactCounters.install(classLoader);
-                Class clsFindClass14 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.assem.digg.VideoDiggAssem", classLoader);
-                Class<?> clsFindClass15 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.VideoItemParams", classLoader);
-                XposedBridge.hookAllMethods(clsFindClass14, "onViewCreated", new DislikeMount());
-                declaredMethods7 = clsFindClass14.getDeclaredMethods();
-                length7 = declaredMethods7.length;
-                int i29 = 0;
-                for (i14 = 0; i14 < length7; i14++) {
-                    Method method8 = declaredMethods7[i14];
-                    parameterTypes5 = method8.getParameterTypes();
-                    if (parameterTypes5.length != 1) {
-                    }
-                }
-                MDbg("MadnessXEngine: hooked feed dislike button (under VideoDiggAssem, binds=" + i29 + ")");
-                declaredMethod = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.VideoViewCellRootView", classLoader).getDeclaredMethod("dispatchTouchEvent", MotionEvent.class);
-                if (declaredMethod.getReturnType() == Boolean.TYPE) {
-                    throw new IllegalStateException("native feed touch contract");
-                }
-                XposedBridge.hookMethod(declaredMethod, new DislikeTouchDispatch());
-                try {
-                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.profile.business.avatar.ProfileAvatarAssem", classLoader), "onViewCreated", new ProfileAlignMirror());
-                    XposedHelpers.findAndHookMethod("com.ss.android.ugc.profile.platform.business.header.assemble.ProfileHeaderBaseComponent", classLoader, "onViewCreated", new Object[]{View.class, new ProfileNativeHeader()});
-                    installProfileParts(classLoader);
-                    MDbg("MadnessXEngine: hooked profile header alignment");
-                } catch (Throwable th35) {
-                    TraceLoad.error("MadnessXEngine:profileAlign", th35);
-                    MDbg("MadnessXEngine: no profile alignment (" + th35 + ")");
-                }
-                try {
-                    declaredMethods6 = XposedHelpers.findClass("X.00MV", classLoader).getDeclaredMethods();
-                    length6 = declaredMethods6.length;
-                    int i30 = 0;
-                    for (i13 = 0; i13 < length6; i13++) {
-                        method3 = declaredMethods6[i13];
-                        Class<?>[] parameterTypes7 = method3.getParameterTypes();
-                        if (method3.getReturnType() != Integer.TYPE) {
+                    Class clsFindClass11 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.Aweme", classLoader);
+                    UnlockDownloadModel unlockDownloadModel = new UnlockDownloadModel();
+                    String[] strArr11 = {"isPreventDownload", "setPreventDownload"};
+                    for (int i23 = 0; i23 < 2; i23++) {
+                        try {
+                            XposedBridge.hookAllMethods(clsFindClass11, strArr11[i23], unlockDownloadModel);
+                        } catch (Throwable th29) {
+                            TraceLoad.error("MadnessXEngine:1573", th29);
                         }
                     }
-                    MDbg("MadnessXEngine: new bottom icons AB hooks=" + i30);
-                } catch (Throwable th36) {
-                    TraceLoad.error("MadnessXEngine:nativeBottomIcons", th36);
-                }
-                try {
                     try {
+                        XposedBridge.hookAllMethods(clsFindClass11, "getVideo", new VideoOwnerCapture());
+                    } catch (Throwable th30) {
+                        TraceLoad.error("MadnessXEngine:1577", th30);
+                    }
+                    UnlockDownloadAclFix unlockDownloadAclFix = new UnlockDownloadAclFix();
+                    String[] strArr12 = {"getDownloadGeneral", "getDownloadSharePanel", "getDownloadMaskPanel", "getVideoControl", "getAwemeACLShareInfo"};
+                    for (int i24 = 0; i24 < 5; i24++) {
                         try {
-                            try {
-                                try {
-                                    try {
-                                        try {
-                                            try {
-                                                try {
-                                                    try {
-                                                        Class clsFindClass16 = XposedHelpers.findClass("X.0M94", classLoader);
-                                                        XposedHelpers.findAndHookMethod(clsFindClass16, "LIZLLL", new Object[]{Boolean.TYPE, new BannerGate()});
-                                                        XposedHelpers.findAndHookMethod(clsFindClass16, "LIZ", new Object[]{new BannerSnap()});
-                                                        MDbg("MadnessXEngine: hooked profile banner gate X.0M94.LIZLLL");
-                                                        while (true) {
-                                                            if (i10 < length3) {
-                                                                Method method9 = declaredMethods3[i10];
-                                                                parameterTypes2 = method9.getParameterTypes();
-                                                                if (parameterTypes2.length != i9) {
-                                                                }
-                                                                i10++;
-                                                                i9 = 3;
-                                                            }
-                                                            returnType = null;
-                                                            break;
-                                                        }
-                                                    } catch (Throwable th37) {
-                                                        TraceLoad.error("MadnessXEngine:1631", th37);
-                                                        MDbg("MadnessXEngine: no profile banner gate (" + th37 + ")");
-                                                    }
-                                                    XposedBridge.hookAllConstructors(XposedHelpers.findClass("X.0CEE", classLoader), new CameraShow());
-                                                    XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.ui.base.assems.input.camera.ChatRoomCameraVM", classLoader), "onPrepared", new Object[]{new CameraVmUnhide()});
-                                                    MDbg("MadnessXEngine: hooked DM camera status X.0CEE");
-                                                } catch (Throwable th38) {
-                                                    TraceLoad.error("MadnessXEngine:1653", th38);
-                                                    MDbg("MadnessXEngine: no DM camera status hook (" + th38 + ")");
-                                                }
-                                                XposedBridge.hookAllMethods(clsFindClass, "onDestroy", new PhotoDetailLife(false));
-                                            } catch (Throwable th39) {
-                                                TraceLoad.error("MadnessXEngine:1701", th39);
-                                            }
-                                            XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.comment.model.Comment", classLoader), "getAllowDownloadPhoto", new AllowCommentPhotoDownload());
-                                            Class clsFindClass17 = XposedHelpers.findClass("com.ss.android.ugc.aweme.comment.photocomment.PhotoDetailActivityV2", classLoader);
-                                            XposedBridge.hookAllMethods(clsFindClass17, "onCreate", new PhotoDetailLife(true));
-                                            XposedBridge.hookAllMethods(Bitmap.class, "compress", new CleanPhotoDetailCompress());
-                                            MDbg("MadnessXEngine: hooked comment save_photo permission gate");
-                                        } catch (Throwable th40) {
-                                            TraceLoad.error("MadnessXEngine:1704", th40);
-                                            MDbg("MadnessXEngine: no comment save_photo gate (" + th40 + ")");
-                                        }
-                                        Class clsFindClass18 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.pluspanel.impl.assem.PlusPanelPanelAssem", classLoader);
-                                        Class<?> clsFindClass19 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.strategy.businessconfig.ChatFeatureListConf", classLoader);
-                                        declaredMethods5 = clsFindClass18.getDeclaredMethods();
-                                        length5 = declaredMethods5.length;
-                                        i12 = 0;
-                                        int i31 = 0;
-                                        while (i12 < length5) {
-                                            Method method10 = declaredMethods5[i12];
-                                            parameterTypes4 = method10.getParameterTypes();
-                                            methodArr = declaredMethods5;
-                                            i12++;
-                                            declaredMethods5 = methodArr;
-                                            c = 0;
-                                        }
-                                        MDbg("MadnessXEngine: hooked plus-panel filter x" + i31);
-                                    } catch (Throwable th41) {
-                                        TraceLoad.error("MadnessXEngine:1677", th41);
-                                        MDbg("MadnessXEngine: no plus-panel filter hook (" + th41 + ")");
-                                    }
-                                    Class clsFindClass20 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.assem.videocomment.VideoCommentAssem", classLoader);
-                                    FcBind fcBind = new FcBind();
-                                    declaredMethods4 = clsFindClass20.getDeclaredMethods();
-                                    length4 = declaredMethods4.length;
-                                    int i32 = 0;
-                                    for (i11 = 0; i11 < length4; i11++) {
-                                        Method method11 = declaredMethods4[i11];
-                                        parameterTypes3 = method11.getParameterTypes();
-                                        if (parameterTypes3.length != 1) {
-                                        }
-                                    }
-                                    MDbg("MadnessXEngine: hooked friend-comment detection (VideoCommentAssem binds=" + i32 + ")");
-                                } catch (Throwable th42) {
-                                    TraceLoad.error("MadnessXEngine:1689", th42);
-                                    MDbg("MadnessXEngine: no friend-comment detection (" + th42 + ")");
-                                }
-                                XposedHelpers.findAndHookMethod("X.0BvC", classLoader, "LIZ", new Object[]{new ForceTrue()});
-                                MDbg("MadnessXEngine: hooked camera mvp AB");
-                            } catch (Throwable th43) {
-                                TraceLoad.error("MadnessXEngine:1659", th43);
-                                MDbg("MadnessXEngine: no camera mvp AB hook (" + th43 + ")");
+                            XposedBridge.hookAllMethods(clsFindClass11, strArr12[i24], unlockDownloadAclFix);
+                        } catch (Throwable th31) {
+                            TraceLoad.error("MadnessXEngine:1580", th31);
+                        }
+                    }
+                    try {
+                        Class clsFindClass12 = XposedHelpers.findClass("X.0GEB", classLoader);
+                        SaveActionOpen saveActionOpen = new SaveActionOpen();
+                        int i25 = 0;
+                        for (Method method7 : clsFindClass12.getDeclaredMethods()) {
+                            if (method7.getParameterTypes().length == 0 && (method7.getReturnType() == Boolean.TYPE || method7.getReturnType() == Integer.TYPE)) {
+                                XposedBridge.hookMethod(method7, saveActionOpen);
+                                i25++;
                             }
-                            declaredMethods3 = XposedHelpers.findClass("X.0GP9", classLoader).getDeclaredMethods();
-                            length3 = declaredMethods3.length;
-                            i9 = 3;
-                            i10 = 0;
-                        } catch (Throwable th44) {
-                            TraceLoad.error("MadnessXEngine:1720", th44);
                         }
-                        XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.profile.business.ur.ui.ProfileEditUsernameFragment", classLoader), "sY", new Object[]{Integer.TYPE, String.class, Boolean.TYPE, new UnameFree()});
-                        MDbg("MadnessXEngine: hooked username state sY");
-                        XposedHelpers.findAndHookMethod(XposedHelpers.findClass("X.1Flm", classLoader), "LIZ", new Object[]{String.class, Context.class, new UnamePass()});
-                        XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.profile.business.ur.editprofileviewmodel.EditProfileNamesViewModel", classLoader), "T23", new Object[]{String.class, Boolean.TYPE, new UnamePass()});
-                    } catch (Throwable th45) {
-                        TraceLoad.error("MadnessXEngine:1642", th45);
-                        MDbg("MadnessXEngine: no username state hook (" + th45 + ")");
-                    }
-                    clsFindClass4 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.chatroom.common.titlebar.BaseSingleChatTitleBarCenterAssem", classLoader);
-                    if (returnType == null) {
-                        iHookFP = 0;
-                    } else {
-                        iHookFP = hookFP(clsFindClass4, new ActiveTitleBind(), Void.TYPE, 2, returnType, Boolean.TYPE);
-                    }
-                    StringBuilder sbAppend = new StringBuilder().append("title activity bind hooks=").append(iHookFP).append(" model=");
-                    if (returnType == null) {
-                        name = "null";
-                    } else {
-                        name = returnType.getName();
-                    }
-                    TLog(sbAppend.append(name).toString());
-                    XposedBridge.hookAllMethods(TextSwitcher.class, "setText", new NativeTitleText());
-                    XposedBridge.hookAllMethods(TextSwitcher.class, "setCurrentText", new NativeTitleText());
-                    TLog("hooked BaseSingleChatTitleBarCenterAssem.qt");
-                } catch (Throwable th46) {
-                    TraceLoad.error("MadnessXEngine:1726", th46);
-                    TLog("title-status hook error=" + th46.getClass().getSimpleName());
-                }
-                tryHookCommunityTabs(classLoader);
-                try {
-                    clsFindClass3 = XposedHelpers.findClass("com.ss.android.ugc.aweme.watermark.WaterMarkServiceImpl", classLoader);
-                    XposedBridge.hookAllMethods(clsFindClass3, "waterMark", new SkipVideoWatermark());
-                    XposedBridge.hookAllMethods(clsFindClass3, "watermarkForTikTokNow", new SkipVideoWatermark());
-                    XposedBridge.hookAllMethods(clsFindClass3, "addWaterMarkToImage", new SkipImageWatermark());
-                    strArr4 = new String[]{"addAIPortraitWatermarkToImage", "addAITextImageWaterMarkToImage", "addAiChatWaterMarkToImage"};
-                    for (i8 = 0; i8 < 3; i8++) {
-                        try {
-                            XposedBridge.hookAllMethods(clsFindClass3, strArr4[i8], new SkipImg2());
-                        } catch (Throwable th47) {
-                            TraceLoad.error("MadnessXEngine:1736", th47);
-                        }
-                    }
-                    MDbg("MadnessXEngine: hooked WaterMarkServiceImpl (skip watermark)");
-                } catch (Throwable th48) {
-                    TraceLoad.error("MadnessXEngine:1742", th48);
-                    MDbg("MadnessXEngine: no WaterMarkServiceImpl (" + th48 + ")");
-                }
-                try {
-                    strArr2 = new String[]{"getSimCountryIso", "getSimCountryIsoForPhone", "getNetworkCountryIso", "getNetworkCountryIsoForPhone", "getSimOperator", "getSimOperatorNumeric", "getSimOperatorNumericForPhone", "getNetworkOperator", "getNetworkOperatorNumeric", "getNetworkOperatorForPhone", "getIccOperatorNumeric", "getSimOperatorName", "getSimOperatorNameForPhone", "getNetworkOperatorName", "getNetworkOperatorNameForPhone", "getSimCarrierIdName", "getSimSpecificCarrierIdName"};
-                    for (i6 = 0; i6 < 17; i6++) {
-                        String str5 = strArr2[i6];
-                        try {
-                            XposedBridge.hookAllMethods(TelephonyManager.class, str5, new TeleSpoof(regionKey(str5), regionDefault(str5)));
-                        } catch (Throwable th49) {
-                            TraceLoad.error("MadnessXEngine:1768", th49);
-                        }
+                        MDbg("MadnessXEngine: save action X.0GEB overridden x" + i25);
+                    } catch (Throwable th32) {
+                        TraceLoad.error("MadnessXEngine:1587", th32);
+                        MDbg("MadnessXEngine: no save action (" + th32 + ")");
                     }
                     try {
-                        XposedBridge.hookAllMethods(TelephonyManager.class, "getSimState", new SimStateSpoof());
-                    } catch (Throwable th50) {
-                        TraceLoad.error("MadnessXEngine:1772", th50);
-                    }
-                    try {
+                        Class clsFindClass13 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.AwemeACLShare", classLoader);
+                        String[] strArr13 = {"getDownloadGeneral", "getDownloadSharePanel", "getDownloadMaskPanel"};
+                        for (int i26 = 0; i26 < 3; i26++) {
+                            try {
+                                XposedBridge.hookAllMethods(clsFindClass13, strArr13[i26], unlockDownloadAclFix);
+                            } catch (Throwable th33) {
+                                TraceLoad.error("MadnessXEngine:1590", th33);
+                            }
+                        }
+                    } catch (Throwable th34) {
+                        TraceLoad.error("MadnessXEngine:1590", th34);
+                        declaredMethods8 = XposedHelpers.findClass("com.ss.android.ugc.trill.download.protocol.muteaudio.AwemeVideoMuteAudioAbilityProtocol", classLoader).getDeclaredMethods();
+                        length8 = declaredMethods8.length;
+                        int i27 = 0;
+                        for (i14 = 0; i14 < length8; i14++) {
+                            method4 = declaredMethods8[i14];
+                            if (method4.getParameterTypes().length != 0) {
+                            }
+                        }
+                        MDbg("MadnessXEngine: download mute-audio step disabled x" + i27);
+                        MDbg("MadnessXEngine: hooked native video download gate (preventDownload + download ACL + VideoControl)");
+                        XposedHelpers.findAndHookMethod("com.bytedance.tux.sheet.actionsheet.TuxActionSheet", classLoader, "onCreateView", new Object[]{LayoutInflater.class, ViewGroup.class, Bundle.class, new DlChoiceQualities(classLoader)});
+                        MDbg("MadnessXEngine: hooked TuxActionSheet (download choice -> qualities)");
+                        XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.homepage.ui.view.tab.top.MainTabStrip", classLoader), new TopTabsHide());
+                        MDbg("MadnessXEngine: hooked MainTabStrip (hide top tabs)");
+                        installNativeAuthorRows(classLoader);
+                        ExactCounters.install(classLoader);
+                        Class clsFindClass14 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.assem.digg.VideoDiggAssem", classLoader);
+                        Class<?> clsFindClass15 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.VideoItemParams", classLoader);
+                        XposedBridge.hookAllMethods(clsFindClass14, "onViewCreated", new DislikeMount());
+                        declaredMethods7 = clsFindClass14.getDeclaredMethods();
+                        length7 = declaredMethods7.length;
+                        int i28 = 0;
+                        for (i13 = 0; i13 < length7; i13++) {
+                            Method method8 = declaredMethods7[i13];
+                            parameterTypes5 = method8.getParameterTypes();
+                            if (parameterTypes5.length != 1) {
+                            }
+                        }
+                        MDbg("MadnessXEngine: hooked feed dislike button (under VideoDiggAssem, binds=" + i28 + ")");
+                        declaredMethod = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.VideoViewCellRootView", classLoader).getDeclaredMethod("dispatchTouchEvent", MotionEvent.class);
+                        if (declaredMethod.getReturnType() == Boolean.TYPE) {
+                            throw new IllegalStateException("native feed touch contract");
+                        }
+                        XposedBridge.hookMethod(declaredMethod, new DislikeTouchDispatch());
                         try {
                             try {
                                 try {
@@ -28778,1159 +30197,1314 @@ public class MadnessXEngine implements IXposedHookLoadPackage {
                                                             try {
                                                                 try {
                                                                     try {
-                                                                        try {
-                                                                            try {
-                                                                                try {
-                                                                                    try {
-                                                                                        try {
-                                                                                            try {
-                                                                                                try {
-                                                                                                    try {
-                                                                                                        try {
-                                                                                                            try {
-                                                                                                                clsFindClass2 = XposedHelpers.findClass("android.telephony.ServiceState", classLoader);
-                                                                                                                strArr3 = new String[]{"getOperatorNumeric", "getOperatorAlphaLong", "getOperatorAlphaShort"};
-                                                                                                                for (i7 = 0; i7 < 3; i7++) {
-                                                                                                                    try {
-                                                                                                                        XposedBridge.hookAllMethods(clsFindClass2, strArr3[i7], new ServiceStateRegion());
-                                                                                                                    } catch (Throwable th51) {
-                                                                                                                        TraceLoad.error("MadnessXEngine:1776", th51);
-                                                                                                                    }
-                                                                                                                }
-                                                                                                            } catch (Throwable th52) {
-                                                                                                                TraceLoad.error("MadnessXEngine:1776", th52);
-                                                                                                                hookSubscriptionRegion(classLoader);
-                                                                                                                hookJavaRegionConsumers(classLoader);
-                                                                                                                hookSystemRegion();
-                                                                                                                updateNativeRegion(null);
-                                                                                                                hookCarrierRegion(classLoader);
-                                                                                                                hookOwnLabel();
-                                                                                                                hookOwnPackageInfo();
-                                                                                                                MDbg("MadnessXEngine: hooked TelephonyManager + ServiceState + SimState (region spoof)");
-                                                                                                                Class clsFindClass21 = XposedHelpers.findClass("com.ss.android.ugc.aweme.AccountUserService", classLoader);
-                                                                                                                XposedBridge.hookAllMethods(clsFindClass21, "getCurrentUserID", new CaptureUid());
-                                                                                                                XposedBridge.hookAllMethods(clsFindClass21, "getCurUserId", new CaptureUid());
-                                                                                                                MDbg("MadnessXEngine: hooked AccountUserService.getCurrentUserID");
-                                                                                                                Class clsFindClass22 = XposedHelpers.findClass("com.bytedance.retrofit2.SsHttpCall", classLoader);
-                                                                                                                XposedBridge.hookAllMethods(clsFindClass22, "execute", new NetBlock(false));
-                                                                                                                XposedBridge.hookAllMethods(clsFindClass22, "enqueue", new NetBlock(true));
-                                                                                                                MDbg("MadnessXEngine: hooked SsHttpCall for view-report blocking");
-                                                                                                                XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageResponseBody", classLoader), new SendRespLog());
-                                                                                                                SLog("hooked SendMessageResponseBody (send verdict log)");
-                                                                                                                installNativeGhostOnline(classLoader);
-                                                                                                                installActiveThreshold(classLoader);
-                                                                                                                hookCdnRegion(classLoader);
-                                                                                                                installGhostStoryView(classLoader);
-                                                                                                                Class clsFindClass23 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.typingindicator.timer.TypingStatusSenderTimer", classLoader);
-                                                                                                                TypingBlock typingBlock = new TypingBlock();
-                                                                                                                declaredMethods2 = clsFindClass23.getDeclaredMethods();
-                                                                                                                length2 = declaredMethods2.length;
-                                                                                                                int i33 = 0;
-                                                                                                                for (i5 = 0; i5 < length2; i5++) {
-                                                                                                                    method2 = declaredMethods2[i5];
-                                                                                                                    if (Modifier.isStatic(method2.getModifiers())) {
-                                                                                                                    }
-                                                                                                                }
-                                                                                                                MDbg("MadnessXEngine: hooked TypingStatusSenderTimer (" + i33 + " methods)");
-                                                                                                                Class clsFindClass24 = XposedHelpers.findClass("X.0BkO", classLoader);
-                                                                                                                StreakGrab streakGrab = new StreakGrab();
-                                                                                                                XposedHelpers.findAndHookMethod(clsFindClass24, "LJI", new Object[]{List.class, streakGrab});
-                                                                                                                XposedHelpers.findAndHookMethod(clsFindClass24, "LJIIIZ", new Object[]{"com.ss.android.ugc.aweme.im.streak.api.StreakData", String.class, streakGrab});
-                                                                                                                SLog("hooked StreakDataManager X.0OCt (streak capture)");
-                                                                                                                XposedHelpers.callStaticMethod(XposedHelpers.findClass("mod.MadnessUI", classLoader), "mxBind", new Object[]{MadnessXEngine.class});
-                                                                                                                SLog("mxBind -> UI ok");
-                                                                                                                schedulerBootstrap();
-                                                                                                                Class clsFindClass25 = XposedHelpers.findClass("X.0BhJ", classLoader);
-                                                                                                                XposedBridge.hookAllConstructors(clsFindClass25, new HandlerGrab());
-                                                                                                                XposedHelpers.findAndHookMethod(clsFindClass25, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new SendLog()});
-                                                                                                                XposedHelpers.findAndHookMethod(clsFindClass25, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new ElusiveSend()});
-                                                                                                                XposedHelpers.findAndHookMethod(clsFindClass25, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new MadCryptSend()});
-                                                                                                                SLog("hooked SendMsgManager X.0foC.LJJJI (send log + mgr grab)");
-                                                                                                                XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.message.content.TextContent", classLoader), "getText", new MadCryptGetText());
-                                                                                                                MDbg("MadCrypt: hooked TextContent.getText");
-                                                                                                                NotifDecrypt notifDecrypt = new NotifDecrypt();
-                                                                                                                XposedBridge.hookAllMethods(NotificationManager.class, "notify", notifDecrypt);
-                                                                                                                XposedBridge.hookAllMethods(NotificationManager.class, "notifyAsUser", notifDecrypt);
-                                                                                                                XposedBridge.hookAllMethods(Service.class, "startForeground", notifDecrypt);
-                                                                                                                MDbg("MadCrypt: hooked NotificationManager.notify (push decrypt)");
-                                                                                                                XposedBridge.hookAllMethods(XposedHelpers.findClass("X.0bFj", classLoader), "build", new MadCryptBuild());
-                                                                                                                MDbg("MadCrypt: hooked MessageBuilder.build");
-                                                                                                                XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.message.content.TextContent", classLoader), new MadCryptComposeCtor());
-                                                                                                                MDbg("MadCrypt: hooked TextContent ctor (compose)");
-                                                                                                                XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageRequestBody", classLoader), new ReqLog());
-                                                                                                                SLog("hooked SendMessageRequestBody (wire send log)");
-                                                                                                                XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageP2PRequestBody", classLoader), new ReqLog());
-                                                                                                                SLog("hooked SendMessageP2PRequestBody (wire send log)");
-                                                                                                                XposedBridge.hookAllConstructors(XposedHelpers.findClass("X.0BVZ", classLoader), new ConvStoreGrab());
-                                                                                                                SLog("hooked conv store X.0g1Q");
-                                                                                                                clsFindClass = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.contacts.api.model.IMUser", classLoader);
-                                                                                                                userGrab = new UserGrab();
-                                                                                                                strArr = new String[]{"getDisplayName", "getNickName", "getUid", "getSecUid", "getFollowStatus", "isMAF"};
-                                                                                                                i4 = 0;
-                                                                                                                for (i3 = 0; i3 < 6; i3++) {
-                                                                                                                    try {
-                                                                                                                        XposedHelpers.findAndHookMethod(clsFindClass, strArr[i3], new Object[]{userGrab});
-                                                                                                                        i4++;
-                                                                                                                    } catch (Throwable th53) {
-                                                                                                                        TraceLoad.error("MadnessXEngine:1956", th53);
-                                                                                                                    }
-                                                                                                                }
-                                                                                                                XposedBridge.hookAllConstructors(clsFindClass, userGrab);
-                                                                                                                SLog("hooked IMUser (user cache) getters=" + i4);
-                                                                                                                Class<?> clsFindClass26 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sharepanel.impl.relations.data.manager.MAFListManager", classLoader);
-                                                                                                                MAF_CLASS = clsFindClass26;
-                                                                                                                XposedBridge.hookAllMethods(clsFindClass26, "LIZ", new MafAdd());
-                                                                                                                MDbg("MadnessXEngine: hooked MAFListManager.LIZ (mutual friends)");
-                                                                                                                MDbg("MadnessXEngine: hooked CaptionKevaServiceImpl.LJJJJLI (force native comment auto-translate)");
-                                                                                                                Class clsFindClass27 = XposedHelpers.findClass("X.061k", classLoader);
-                                                                                                                arrayList = new ArrayList();
-                                                                                                                declaredMethods = clsFindClass27.getDeclaredMethods();
-                                                                                                                length = declaredMethods.length;
-                                                                                                                i2 = 0;
-                                                                                                                for (i = 0; i < length; i++) {
-                                                                                                                    method = declaredMethods[i];
-                                                                                                                    parameterTypes = method.getParameterTypes();
-                                                                                                                    if (!Modifier.isStatic(method.getModifiers())) {
-                                                                                                                        if (parameterTypes.length == 0) {
-                                                                                                                            arrayList.add(method);
-                                                                                                                            i2++;
-                                                                                                                        } else if (parameterTypes.length != 1) {
-                                                                                                                        }
-                                                                                                                    }
-                                                                                                                }
-                                                                                                                if (i2 == 2) {
-                                                                                                                }
-                                                                                                                throw new IllegalStateException("unexpected native translation gate signatures");
-                                                                                                            }
-                                                                                                            XposedHelpers.findAndHookMethod(clsFindClass25, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new MadCryptSend()});
-                                                                                                        } catch (Throwable th54) {
-                                                                                                            TraceLoad.error("MadnessXEngine:1893", th54);
-                                                                                                            MDbg("MadCrypt: no send hook (" + th54 + ")");
-                                                                                                        }
-                                                                                                        Class clsFindClass28 = XposedHelpers.findClass("com.ss.android.ugc.aweme.AccountUserService", classLoader);
-                                                                                                        XposedBridge.hookAllMethods(clsFindClass28, "getCurrentUserID", new CaptureUid());
-                                                                                                        XposedBridge.hookAllMethods(clsFindClass28, "getCurUserId", new CaptureUid());
-                                                                                                        MDbg("MadnessXEngine: hooked AccountUserService.getCurrentUserID");
-                                                                                                    } catch (Throwable th55) {
-                                                                                                        TraceLoad.error("MadnessXEngine:1794", th55);
-                                                                                                        MDbg("MadnessXEngine: no AccountUserService (" + th55 + ")");
-                                                                                                    }
-                                                                                                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.message.content.TextContent", classLoader), "getText", new MadCryptGetText());
-                                                                                                    MDbg("MadCrypt: hooked TextContent.getText");
-                                                                                                } catch (Throwable th56) {
-                                                                                                    TraceLoad.error("MadnessXEngine:1901", th56);
-                                                                                                    MDbg("MadCrypt: no TextContent.getText (" + th56 + ")");
-                                                                                                }
-                                                                                                XposedHelpers.findAndHookMethod(clsFindClass25, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new SendLog()});
-                                                                                            } catch (Throwable th57) {
-                                                                                                TraceLoad.error("MadnessXEngine:1890", th57);
-                                                                                                SLog("no send-log hook (" + th57 + ")");
-                                                                                            }
-                                                                                            XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageP2PRequestBody", classLoader), new ReqLog());
-                                                                                            SLog("hooked SendMessageP2PRequestBody (wire send log)");
-                                                                                        } catch (Throwable th58) {
-                                                                                            TraceLoad.error("MadnessXEngine:1941", th58);
-                                                                                            SLog("no SendMessageP2PRequestBody (" + th58 + ")");
-                                                                                        }
-                                                                                        XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.message.content.TextContent", classLoader), new MadCryptComposeCtor());
-                                                                                        MDbg("MadCrypt: hooked TextContent ctor (compose)");
-                                                                                    } catch (Throwable th59) {
-                                                                                        TraceLoad.error("MadnessXEngine:1921", th59);
-                                                                                        MDbg("MadCrypt: no TextContent ctor (" + th59 + ")");
-                                                                                    }
-                                                                                    XposedBridge.hookAllConstructors(clsFindClass, userGrab);
-                                                                                } catch (Throwable th60) {
-                                                                                    TraceLoad.error("MadnessXEngine:1958", th60);
+                                                                        XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.profile.business.avatar.ProfileAvatarAssem", classLoader), "onViewCreated", new ProfileAlignMirror());
+                                                                        XposedHelpers.findAndHookMethod("com.ss.android.ugc.profile.platform.business.header.assemble.ProfileHeaderBaseComponent", classLoader, "onViewCreated", new Object[]{View.class, new ProfileNativeHeader()});
+                                                                        installProfileParts(classLoader);
+                                                                        MDbg("MadnessXEngine: hooked profile header alignment");
+                                                                        while (true) {
+                                                                            if (i9 < length3) {
+                                                                                Method method9 = declaredMethods3[i9];
+                                                                                parameterTypes2 = method9.getParameterTypes();
+                                                                                if (parameterTypes2.length != 3) {
                                                                                 }
-                                                                                clsFindClass = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.contacts.api.model.IMUser", classLoader);
-                                                                                userGrab = new UserGrab();
-                                                                                strArr = new String[]{"getDisplayName", "getNickName", "getUid", "getSecUid", "getFollowStatus", "isMAF"};
-                                                                                i4 = 0;
-                                                                                while (i3 < 6) {
-                                                                                    XposedHelpers.findAndHookMethod(clsFindClass, strArr[i3], new Object[]{userGrab});
-                                                                                    i4++;
-                                                                                }
-                                                                                SLog("hooked IMUser (user cache) getters=" + i4);
-                                                                            } catch (Throwable th61) {
-                                                                                TraceLoad.error("MadnessXEngine:1960", th61);
-                                                                                SLog("no IMUser (" + th61 + ")");
+                                                                                i9++;
                                                                             }
-                                                                            XposedBridge.hookAllMethods(Service.class, "startForeground", notifDecrypt);
-                                                                        } catch (Throwable th62) {
-                                                                            TraceLoad.error("MadnessXEngine:1907", th62);
+                                                                            returnType = null;
+                                                                            break;
                                                                         }
-                                                                        XposedBridge.hookAllMethods(NotificationManager.class, "notifyAsUser", notifDecrypt);
-                                                                    } catch (Throwable th63) {
-                                                                        TraceLoad.error("MadnessXEngine:1906", th63);
+                                                                    } catch (Throwable th35) {
+                                                                        TraceLoad.error("MadnessXEngine:profileAlign", th35);
+                                                                        MDbg("MadnessXEngine: no profile alignment (" + th35 + ")");
                                                                     }
-                                                                    NotifDecrypt notifDecrypt2 = new NotifDecrypt();
-                                                                    XposedBridge.hookAllMethods(NotificationManager.class, "notify", notifDecrypt2);
-                                                                    MDbg("MadCrypt: hooked NotificationManager.notify (push decrypt)");
-                                                                } catch (Throwable th64) {
-                                                                    TraceLoad.error("MadnessXEngine:1909", th64);
-                                                                    MDbg("MadCrypt: no notify hook (" + th64 + ")");
+                                                                    XposedBridge.hookAllMethods(clsFindClass, "onDestroy", new PhotoDetailLife(false));
+                                                                } catch (Throwable th36) {
+                                                                    TraceLoad.error("MadnessXEngine:1701", th36);
                                                                 }
-                                                                MDbg("MadnessXEngine: hooked CaptionKevaServiceImpl.LJJJJLI (force native comment auto-translate)");
-                                                            } catch (Throwable th65) {
-                                                                TraceLoad.error("MadnessXEngine:1982", th65);
-                                                                MDbg("MadnessXEngine: no caption keva (" + th65 + ")");
+                                                                XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.comment.model.Comment", classLoader), "getAllowDownloadPhoto", new AllowCommentPhotoDownload());
+                                                                Class clsFindClass16 = XposedHelpers.findClass("com.ss.android.ugc.aweme.comment.photocomment.PhotoDetailActivityV2", classLoader);
+                                                                XposedBridge.hookAllMethods(clsFindClass16, "onCreate", new PhotoDetailLife(true));
+                                                                XposedBridge.hookAllMethods(Bitmap.class, "compress", new CleanPhotoDetailCompress());
+                                                                MDbg("MadnessXEngine: hooked comment save_photo permission gate");
+                                                            } catch (Throwable th37) {
+                                                                TraceLoad.error("MadnessXEngine:1704", th37);
+                                                                MDbg("MadnessXEngine: no comment save_photo gate (" + th37 + ")");
                                                             }
-                                                            XposedHelpers.findAndHookMethod(clsFindClass24, "LJI", new Object[]{List.class, streakGrab});
-                                                        } catch (Throwable th66) {
-                                                            TraceLoad.error("MadnessXEngine:1867", th66);
-                                                            MDbg("MadnessXEngine: no streak list (" + th66 + ")");
+                                                            Class clsFindClass17 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.pluspanel.impl.assem.PlusPanelPanelAssem", classLoader);
+                                                            Class<?> clsFindClass18 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.strategy.businessconfig.ChatFeatureListConf", classLoader);
+                                                            declaredMethods5 = clsFindClass17.getDeclaredMethods();
+                                                            length5 = declaredMethods5.length;
+                                                            i11 = 0;
+                                                            int i29 = 0;
+                                                            while (i11 < length5) {
+                                                                Method method10 = declaredMethods5[i11];
+                                                                parameterTypes4 = method10.getParameterTypes();
+                                                                methodArr = declaredMethods5;
+                                                                i11++;
+                                                                declaredMethods5 = methodArr;
+                                                                c = 0;
+                                                            }
+                                                            MDbg("MadnessXEngine: hooked plus-panel filter x" + i29);
+                                                        } catch (Throwable th38) {
+                                                            TraceLoad.error("MadnessXEngine:1677", th38);
+                                                            MDbg("MadnessXEngine: no plus-panel filter hook (" + th38 + ")");
                                                         }
-                                                        Class clsFindClass29 = XposedHelpers.findClass("com.bytedance.retrofit2.SsHttpCall", classLoader);
-                                                        XposedBridge.hookAllMethods(clsFindClass29, "execute", new NetBlock(false));
-                                                        XposedBridge.hookAllMethods(clsFindClass29, "enqueue", new NetBlock(true));
-                                                        MDbg("MadnessXEngine: hooked SsHttpCall for view-report blocking");
-                                                    } catch (Throwable th67) {
-                                                        TraceLoad.error("MadnessXEngine:1822", th67);
-                                                        MDbg("MadnessXEngine: no SsHttpCall (" + th67 + ")");
+                                                        Class clsFindClass19 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.assem.videocomment.VideoCommentAssem", classLoader);
+                                                        FcBind fcBind = new FcBind();
+                                                        declaredMethods4 = clsFindClass19.getDeclaredMethods();
+                                                        length4 = declaredMethods4.length;
+                                                        int i30 = 0;
+                                                        for (i10 = 0; i10 < length4; i10++) {
+                                                            Method method11 = declaredMethods4[i10];
+                                                            parameterTypes3 = method11.getParameterTypes();
+                                                            if (parameterTypes3.length != 1) {
+                                                            }
+                                                        }
+                                                        MDbg("MadnessXEngine: hooked friend-comment detection (VideoCommentAssem binds=" + i30 + ")");
+                                                    } catch (Throwable th39) {
+                                                        TraceLoad.error("MadnessXEngine:1689", th39);
+                                                        MDbg("MadnessXEngine: no friend-comment detection (" + th39 + ")");
                                                     }
-                                                    XposedHelpers.findAndHookMethod(clsFindClass24, "LJIIIZ", new Object[]{"com.ss.android.ugc.aweme.im.streak.api.StreakData", String.class, streakGrab});
-                                                } catch (Throwable th68) {
-                                                    TraceLoad.error("MadnessXEngine:1869", th68);
-                                                    MDbg("MadnessXEngine: no streak update (" + th68 + ")");
+                                                    declaredMethods6 = XposedHelpers.findClass("X.00MV", classLoader).getDeclaredMethods();
+                                                    length6 = declaredMethods6.length;
+                                                    int i31 = 0;
+                                                    for (i12 = 0; i12 < length6; i12++) {
+                                                        method3 = declaredMethods6[i12];
+                                                        Class<?>[] parameterTypes7 = method3.getParameterTypes();
+                                                        if (method3.getReturnType() != Integer.TYPE) {
+                                                        }
+                                                    }
+                                                    MDbg("MadnessXEngine: new bottom icons AB hooks=" + i31);
+                                                } catch (Throwable th40) {
+                                                    TraceLoad.error("MadnessXEngine:nativeBottomIcons", th40);
                                                 }
-                                                Class clsFindClass210 = XposedHelpers.findClass("X.0BkO", classLoader);
-                                                StreakGrab streakGrab2 = new StreakGrab();
-                                                SLog("hooked StreakDataManager X.0OCt (streak capture)");
-                                            } catch (Throwable th69) {
-                                                TraceLoad.error("MadnessXEngine:1871", th69);
-                                                SLog("no StreakDataManager X.0OCt (" + th69 + ")");
+                                                XposedHelpers.findAndHookMethod("X.0BvC", classLoader, "LIZ", new Object[]{new ForceTrue()});
+                                                MDbg("MadnessXEngine: hooked camera mvp AB");
+                                            } catch (Throwable th41) {
+                                                TraceLoad.error("MadnessXEngine:1659", th41);
+                                                MDbg("MadnessXEngine: no camera mvp AB hook (" + th41 + ")");
                                             }
-                                            XposedHelpers.findAndHookMethod(clsFindClass25, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new ElusiveSend()});
-                                        } catch (Throwable th70) {
-                                            TraceLoad.error("MadnessXEngine:elusiveSend", th70);
+                                            declaredMethods3 = XposedHelpers.findClass("X.0GP9", classLoader).getDeclaredMethods();
+                                            length3 = declaredMethods3.length;
+                                            i9 = 0;
+                                        } catch (Throwable th42) {
+                                            TraceLoad.error("MadnessXEngine:1720", th42);
                                         }
-                                        XposedBridge.hookAllConstructors(XposedHelpers.findClass("X.0BVZ", classLoader), new ConvStoreGrab());
-                                        SLog("hooked conv store X.0g1Q");
-                                    } catch (Throwable th71) {
-                                        TraceLoad.error("MadnessXEngine:1946", th71);
-                                        SLog("no conv store X.0g1Q (" + th71 + ")");
+                                        XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.profile.business.ur.ui.ProfileEditUsernameFragment", classLoader), "sY", new Object[]{Integer.TYPE, String.class, Boolean.TYPE, new UnameFree()});
+                                        MDbg("MadnessXEngine: hooked username state sY");
+                                        XposedHelpers.findAndHookMethod(XposedHelpers.findClass("X.1Flm", classLoader), "LIZ", new Object[]{String.class, Context.class, new UnamePass()});
+                                        XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.profile.business.ur.editprofileviewmodel.EditProfileNamesViewModel", classLoader), "T23", new Object[]{String.class, Boolean.TYPE, new UnamePass()});
+                                    } catch (Throwable th43) {
+                                        TraceLoad.error("MadnessXEngine:1642", th43);
+                                        MDbg("MadnessXEngine: no username state hook (" + th43 + ")");
                                     }
-                                    XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageRequestBody", classLoader), new ReqLog());
-                                    SLog("hooked SendMessageRequestBody (wire send log)");
-                                } catch (Throwable th72) {
-                                    TraceLoad.error("MadnessXEngine:1935", th72);
-                                    SLog("no SendMessageRequestBody (" + th72 + ")");
+                                    clsFindClass4 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.chatroom.common.titlebar.BaseSingleChatTitleBarCenterAssem", classLoader);
+                                    if (returnType == null) {
+                                        iHookFP = 0;
+                                    } else {
+                                        iHookFP = hookFP(clsFindClass4, new ActiveTitleBind(), Void.TYPE, 2, returnType, Boolean.TYPE);
+                                    }
+                                    StringBuilder sbAppend = new StringBuilder().append("title activity bind hooks=").append(iHookFP).append(" model=");
+                                    if (returnType == null) {
+                                        name = "null";
+                                    } else {
+                                        name = returnType.getName();
+                                    }
+                                    TLog(sbAppend.append(name).toString());
+                                    XposedBridge.hookAllMethods(TextSwitcher.class, "setText", new NativeTitleText());
+                                    XposedBridge.hookAllMethods(TextSwitcher.class, "setCurrentText", new NativeTitleText());
+                                    TLog("hooked BaseSingleChatTitleBarCenterAssem.qt");
+                                } catch (Throwable th44) {
+                                    TraceLoad.error("MadnessXEngine:1726", th44);
+                                    TLog("title-status hook error=" + th44.getClass().getSimpleName());
                                 }
-                                Class<?> clsFindClass211 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sharepanel.impl.relations.data.manager.MAFListManager", classLoader);
-                                MAF_CLASS = clsFindClass211;
-                                XposedBridge.hookAllMethods(clsFindClass211, "LIZ", new MafAdd());
-                                MDbg("MadnessXEngine: hooked MAFListManager.LIZ (mutual friends)");
-                            } catch (Throwable th73) {
-                                TraceLoad.error("MadnessXEngine:1969", th73);
-                                MDbg("MadnessXEngine: no MAFListManager (" + th73 + ")");
+                                Class clsFindClass20 = XposedHelpers.findClass("X.0M94", classLoader);
+                                XposedHelpers.findAndHookMethod(clsFindClass20, "LIZLLL", new Object[]{Boolean.TYPE, new BannerGate()});
+                                XposedHelpers.findAndHookMethod(clsFindClass20, "LIZ", new Object[]{new BannerSnap()});
+                                MDbg("MadnessXEngine: hooked profile banner gate X.0M94.LIZLLL");
+                            } catch (Throwable th45) {
+                                TraceLoad.error("MadnessXEngine:1631", th45);
+                                MDbg("MadnessXEngine: no profile banner gate (" + th45 + ")");
                             }
+                            XposedBridge.hookAllConstructors(XposedHelpers.findClass("X.0CEE", classLoader), new CameraShow());
+                            XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.ui.base.assems.input.camera.ChatRoomCameraVM", classLoader), "onPrepared", new Object[]{new CameraVmUnhide()});
+                            MDbg("MadnessXEngine: hooked DM camera status X.0CEE");
+                        } catch (Throwable th46) {
+                            TraceLoad.error("MadnessXEngine:1653", th46);
+                            MDbg("MadnessXEngine: no DM camera status hook (" + th46 + ")");
+                        }
+                        tryHookCommunityTabs(classLoader);
+                        try {
+                            clsFindClass3 = XposedHelpers.findClass("com.ss.android.ugc.aweme.watermark.WaterMarkServiceImpl", classLoader);
+                            XposedBridge.hookAllMethods(clsFindClass3, "waterMark", new SkipVideoWatermark());
+                            XposedBridge.hookAllMethods(clsFindClass3, "watermarkForTikTokNow", new SkipVideoWatermark());
+                            XposedBridge.hookAllMethods(clsFindClass3, "addWaterMarkToImage", new SkipImageWatermark());
+                            strArr4 = new String[]{"addAIPortraitWatermarkToImage", "addAITextImageWaterMarkToImage", "addAiChatWaterMarkToImage"};
+                            for (i8 = 0; i8 < 3; i8++) {
+                                try {
+                                    XposedBridge.hookAllMethods(clsFindClass3, strArr4[i8], new SkipImg2());
+                                } catch (Throwable th47) {
+                                    TraceLoad.error("MadnessXEngine:1736", th47);
+                                }
+                            }
+                            MDbg("MadnessXEngine: hooked WaterMarkServiceImpl (skip watermark)");
+                        } catch (Throwable th48) {
+                            TraceLoad.error("MadnessXEngine:1742", th48);
+                            MDbg("MadnessXEngine: no WaterMarkServiceImpl (" + th48 + ")");
+                        }
+                        try {
+                            strArr2 = new String[]{"getSimCountryIso", "getSimCountryIsoForPhone", "getNetworkCountryIso", "getNetworkCountryIsoForPhone", "getSimOperator", "getSimOperatorNumeric", "getSimOperatorNumericForPhone", "getNetworkOperator", "getNetworkOperatorNumeric", "getNetworkOperatorForPhone", "getIccOperatorNumeric", "getSimOperatorName", "getSimOperatorNameForPhone", "getNetworkOperatorName", "getNetworkOperatorNameForPhone", "getSimCarrierIdName", "getSimSpecificCarrierIdName"};
+                            for (i6 = 0; i6 < 17; i6++) {
+                                String str5 = strArr2[i6];
+                                try {
+                                    XposedBridge.hookAllMethods(TelephonyManager.class, str5, new TeleSpoof(regionKey(str5), regionDefault(str5)));
+                                } catch (Throwable th49) {
+                                    TraceLoad.error("MadnessXEngine:1768", th49);
+                                }
+                            }
+                            try {
+                                XposedBridge.hookAllMethods(TelephonyManager.class, "getSimState", new SimStateSpoof());
+                            } catch (Throwable th50) {
+                                TraceLoad.error("MadnessXEngine:1772", th50);
+                            }
+                            try {
+                                clsFindClass2 = XposedHelpers.findClass("android.telephony.ServiceState", classLoader);
+                                strArr3 = new String[]{"getOperatorNumeric", "getOperatorAlphaLong", "getOperatorAlphaShort"};
+                                for (i7 = 0; i7 < 3; i7++) {
+                                    try {
+                                        XposedBridge.hookAllMethods(clsFindClass2, strArr3[i7], new ServiceStateRegion());
+                                    } catch (Throwable th51) {
+                                        TraceLoad.error("MadnessXEngine:1776", th51);
+                                    }
+                                }
+                            } catch (Throwable th52) {
+                                TraceLoad.error("MadnessXEngine:1776", th52);
+                            }
+                            hookSubscriptionRegion(classLoader);
+                            hookJavaRegionConsumers(classLoader);
+                            hookSystemRegion();
+                            updateNativeRegion(null);
+                            hookCarrierRegion(classLoader);
+                            hookOwnLabel();
+                            hookOwnPackageInfo();
+                            MDbg("MadnessXEngine: hooked TelephonyManager + ServiceState + SimState (region spoof)");
+                        } catch (Throwable th53) {
+                            TraceLoad.error("MadnessXEngine:1781", th53);
+                            MDbg("MadnessXEngine: no TelephonyManager (" + th53 + ")");
+                        }
+                        try {
+                            Class clsFindClass21 = XposedHelpers.findClass("com.ss.android.ugc.aweme.AccountUserService", classLoader);
+                            XposedBridge.hookAllMethods(clsFindClass21, "getCurrentUserID", new CaptureUid());
+                            XposedBridge.hookAllMethods(clsFindClass21, "getCurUserId", new CaptureUid());
+                            MDbg("MadnessXEngine: hooked AccountUserService.getCurrentUserID");
+                        } catch (Throwable th54) {
+                            TraceLoad.error("MadnessXEngine:1794", th54);
+                            MDbg("MadnessXEngine: no AccountUserService (" + th54 + ")");
+                        }
+                        try {
+                            Class clsFindClass22 = XposedHelpers.findClass("com.bytedance.retrofit2.SsHttpCall", classLoader);
+                            XposedBridge.hookAllMethods(clsFindClass22, "execute", new NetBlock(false));
+                            XposedBridge.hookAllMethods(clsFindClass22, "enqueue", new NetBlock(true));
+                            MDbg("MadnessXEngine: hooked SsHttpCall for view-report blocking");
+                        } catch (Throwable th55) {
+                            TraceLoad.error("MadnessXEngine:1822", th55);
+                            MDbg("MadnessXEngine: no SsHttpCall (" + th55 + ")");
+                        }
+                        installProfileBlockRetry(classLoader);
+                        try {
+                            XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageResponseBody", classLoader), new SendRespLog());
+                            SLog("hooked SendMessageResponseBody (send verdict log)");
+                        } catch (Throwable th56) {
+                            TraceLoad.error("MadnessXEngine:1828", th56);
+                            SLog("no SendMessageResponseBody (" + th56 + ")");
+                        }
+                        installNativeGhostOnline(classLoader);
+                        installActiveThreshold(classLoader);
+                        hookCdnRegion(classLoader);
+                        installGhostStoryView(classLoader);
+                        try {
+                            Class clsFindClass23 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.typingindicator.timer.TypingStatusSenderTimer", classLoader);
+                            TypingBlock typingBlock = new TypingBlock();
+                            declaredMethods2 = clsFindClass23.getDeclaredMethods();
+                            length2 = declaredMethods2.length;
+                            int i32 = 0;
+                            for (i5 = 0; i5 < length2; i5++) {
+                                method2 = declaredMethods2[i5];
+                                if (Modifier.isStatic(method2.getModifiers())) {
+                                }
+                            }
+                            MDbg("MadnessXEngine: hooked TypingStatusSenderTimer (" + i32 + " methods)");
+                        } catch (Throwable th57) {
+                            TraceLoad.error("MadnessXEngine:1858", th57);
+                            MDbg("MadnessXEngine: no TypingStatusSenderTimer (" + th57 + ")");
+                        }
+                        try {
+                            Class clsFindClass24 = XposedHelpers.findClass("X.0BkO", classLoader);
+                            StreakGrab streakGrab = new StreakGrab();
+                            try {
+                                XposedHelpers.findAndHookMethod(clsFindClass24, "LJI", new Object[]{List.class, streakGrab});
+                            } catch (Throwable th58) {
+                                TraceLoad.error("MadnessXEngine:1867", th58);
+                                MDbg("MadnessXEngine: no streak list (" + th58 + ")");
+                            }
+                            try {
+                                XposedHelpers.findAndHookMethod(clsFindClass24, "LJIIIZ", new Object[]{"com.ss.android.ugc.aweme.im.streak.api.StreakData", String.class, streakGrab});
+                            } catch (Throwable th59) {
+                                TraceLoad.error("MadnessXEngine:1869", th59);
+                                MDbg("MadnessXEngine: no streak update (" + th59 + ")");
+                            }
+                            SLog("hooked StreakDataManager X.0OCt (streak capture)");
+                        } catch (Throwable th60) {
+                            TraceLoad.error("MadnessXEngine:1871", th60);
+                            SLog("no StreakDataManager X.0OCt (" + th60 + ")");
+                        }
+                        try {
+                            XposedHelpers.callStaticMethod(XposedHelpers.findClass("mod.MadnessUI", classLoader), "mxBind", new Object[]{MadnessXEngine.class});
+                            SLog("mxBind -> UI ok");
+                        } catch (Throwable th61) {
+                            TraceLoad.error("MadnessXEngine:1875", th61);
+                            SLog("mxBind fail (" + th61 + ")");
+                        }
+                        schedulerBootstrap();
+                        try {
+                            Class clsFindClass25 = XposedHelpers.findClass("X.0BhJ", classLoader);
+                            XposedBridge.hookAllConstructors(clsFindClass25, new HandlerGrab());
+                            try {
+                                XposedHelpers.findAndHookMethod(clsFindClass25, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new SendLog()});
+                            } catch (Throwable th62) {
+                                TraceLoad.error("MadnessXEngine:1890", th62);
+                                SLog("no send-log hook (" + th62 + ")");
+                            }
+                            try {
+                                XposedHelpers.findAndHookMethod(clsFindClass25, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new ElusiveSend()});
+                            } catch (Throwable th63) {
+                                TraceLoad.error("MadnessXEngine:elusiveSend", th63);
+                            }
+                            try {
+                                XposedHelpers.findAndHookMethod(clsFindClass25, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new MadCryptSend()});
+                            } catch (Throwable th64) {
+                                TraceLoad.error("MadnessXEngine:1893", th64);
+                                MDbg("MadCrypt: no send hook (" + th64 + ")");
+                            }
+                            SLog("hooked SendMsgManager X.0foC.LJJJI (send log + mgr grab)");
+                        } catch (Throwable th65) {
+                            TraceLoad.error("MadnessXEngine:1895", th65);
+                            SLog("no SendMsgManager X.0foC (" + th65 + ")");
+                        }
+                        try {
+                            XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.message.content.TextContent", classLoader), "getText", new MadCryptGetText());
+                            MDbg("MadCrypt: hooked TextContent.getText");
+                        } catch (Throwable th66) {
+                            TraceLoad.error("MadnessXEngine:1901", th66);
+                            MDbg("MadCrypt: no TextContent.getText (" + th66 + ")");
+                        }
+                        try {
+                            NotifDecrypt notifDecrypt = new NotifDecrypt();
+                            XposedBridge.hookAllMethods(NotificationManager.class, "notify", notifDecrypt);
+                            try {
+                                XposedBridge.hookAllMethods(NotificationManager.class, "notifyAsUser", notifDecrypt);
+                            } catch (Throwable th67) {
+                                TraceLoad.error("MadnessXEngine:1906", th67);
+                            }
+                            try {
+                                XposedBridge.hookAllMethods(Service.class, "startForeground", notifDecrypt);
+                            } catch (Throwable th68) {
+                                TraceLoad.error("MadnessXEngine:1907", th68);
+                            }
+                            MDbg("MadCrypt: hooked NotificationManager.notify (push decrypt)");
+                        } catch (Throwable th69) {
+                            TraceLoad.error("MadnessXEngine:1909", th69);
+                            MDbg("MadCrypt: no notify hook (" + th69 + ")");
+                        }
+                        try {
                             XposedBridge.hookAllMethods(XposedHelpers.findClass("X.0bFj", classLoader), "build", new MadCryptBuild());
                             MDbg("MadCrypt: hooked MessageBuilder.build");
-                        } catch (Throwable th74) {
-                            TraceLoad.error("MadnessXEngine:1914", th74);
-                            MDbg("MadCrypt: no MessageBuilder.build (" + th74 + ")");
+                        } catch (Throwable th70) {
+                            TraceLoad.error("MadnessXEngine:1914", th70);
+                            MDbg("MadCrypt: no MessageBuilder.build (" + th70 + ")");
                         }
-                        Class clsFindClass212 = XposedHelpers.findClass("X.0BhJ", classLoader);
-                        XposedBridge.hookAllConstructors(clsFindClass212, new HandlerGrab());
-                        SLog("hooked SendMsgManager X.0foC.LJJJI (send log + mgr grab)");
-                    } catch (Throwable th75) {
-                        TraceLoad.error("MadnessXEngine:1895", th75);
-                        SLog("no SendMsgManager X.0foC (" + th75 + ")");
+                        try {
+                            XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.message.content.TextContent", classLoader), new MadCryptComposeCtor());
+                            MDbg("MadCrypt: hooked TextContent ctor (compose)");
+                        } catch (Throwable th71) {
+                            TraceLoad.error("MadnessXEngine:1921", th71);
+                            MDbg("MadCrypt: no TextContent ctor (" + th71 + ")");
+                        }
+                        try {
+                            XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageRequestBody", classLoader), new ReqLog());
+                            SLog("hooked SendMessageRequestBody (wire send log)");
+                        } catch (Throwable th72) {
+                            TraceLoad.error("MadnessXEngine:1935", th72);
+                            SLog("no SendMessageRequestBody (" + th72 + ")");
+                        }
+                        try {
+                            XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageP2PRequestBody", classLoader), new ReqLog());
+                            SLog("hooked SendMessageP2PRequestBody (wire send log)");
+                        } catch (Throwable th73) {
+                            TraceLoad.error("MadnessXEngine:1941", th73);
+                            SLog("no SendMessageP2PRequestBody (" + th73 + ")");
+                        }
+                        try {
+                            XposedBridge.hookAllConstructors(XposedHelpers.findClass("X.0BVZ", classLoader), new ConvStoreGrab());
+                            SLog("hooked conv store X.0g1Q");
+                        } catch (Throwable th74) {
+                            TraceLoad.error("MadnessXEngine:1946", th74);
+                            SLog("no conv store X.0g1Q (" + th74 + ")");
+                        }
+                        try {
+                            clsFindClass = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.contacts.api.model.IMUser", classLoader);
+                            userGrab = new UserGrab();
+                            strArr = new String[]{"getDisplayName", "getNickName", "getUid", "getSecUid", "getFollowStatus", "isMAF"};
+                            i4 = 0;
+                            for (i3 = 0; i3 < 6; i3++) {
+                                try {
+                                    XposedHelpers.findAndHookMethod(clsFindClass, strArr[i3], new Object[]{userGrab});
+                                    i4++;
+                                } catch (Throwable th75) {
+                                    TraceLoad.error("MadnessXEngine:1956", th75);
+                                }
+                            }
+                            try {
+                                XposedBridge.hookAllConstructors(clsFindClass, userGrab);
+                            } catch (Throwable th76) {
+                                TraceLoad.error("MadnessXEngine:1958", th76);
+                            }
+                            SLog("hooked IMUser (user cache) getters=" + i4);
+                        } catch (Throwable th77) {
+                            TraceLoad.error("MadnessXEngine:1960", th77);
+                            SLog("no IMUser (" + th77 + ")");
+                        }
+                        try {
+                            Class<?> clsFindClass26 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sharepanel.impl.relations.data.manager.MAFListManager", classLoader);
+                            MAF_CLASS = clsFindClass26;
+                            XposedBridge.hookAllMethods(clsFindClass26, "LIZ", new MafAdd());
+                            MDbg("MadnessXEngine: hooked MAFListManager.LIZ (mutual friends)");
+                        } catch (Throwable th78) {
+                            TraceLoad.error("MadnessXEngine:1969", th78);
+                            MDbg("MadnessXEngine: no MAFListManager (" + th78 + ")");
+                        }
+                        try {
+                            MDbg("MadnessXEngine: hooked CaptionKevaServiceImpl.LJJJJLI (force native comment auto-translate)");
+                        } catch (Throwable th79) {
+                            TraceLoad.error("MadnessXEngine:1982", th79);
+                            MDbg("MadnessXEngine: no caption keva (" + th79 + ")");
+                        }
+                        try {
+                            Class clsFindClass27 = XposedHelpers.findClass("X.061k", classLoader);
+                            arrayList = new ArrayList();
+                            declaredMethods = clsFindClass27.getDeclaredMethods();
+                            length = declaredMethods.length;
+                            i2 = 0;
+                            for (i = 0; i < length; i++) {
+                                method = declaredMethods[i];
+                                parameterTypes = method.getParameterTypes();
+                                if (Modifier.isStatic(method.getModifiers())) {
+                                    if (parameterTypes.length == 0) {
+                                        arrayList.add(method);
+                                        i2++;
+                                    } else if (parameterTypes.length != 1) {
+                                    }
+                                }
+                            }
+                            if (i2 == 2) {
+                            }
+                            throw new IllegalStateException("unexpected native translation gate signatures");
+                        } catch (Throwable th80) {
+                            TraceLoad.error("MadnessXEngine:xlateToggle", th80);
+                            MDbg("MadnessXEngine: no translate toggle gate (" + th80 + ")");
+                        }
                     }
-                    hookSubscriptionRegion(classLoader);
-                    hookJavaRegionConsumers(classLoader);
-                    hookSystemRegion();
-                    updateNativeRegion(null);
-                    hookCarrierRegion(classLoader);
-                    hookOwnLabel();
-                    hookOwnPackageInfo();
-                    MDbg("MadnessXEngine: hooked TelephonyManager + ServiceState + SimState (region spoof)");
-                } catch (Throwable th76) {
-                    TraceLoad.error("MadnessXEngine:1781", th76);
-                    MDbg("MadnessXEngine: no TelephonyManager (" + th76 + ")");
+                    try {
+                        declaredMethods8 = XposedHelpers.findClass("com.ss.android.ugc.trill.download.protocol.muteaudio.AwemeVideoMuteAudioAbilityProtocol", classLoader).getDeclaredMethods();
+                        length8 = declaredMethods8.length;
+                        int i210 = 0;
+                        while (i14 < length8) {
+                            method4 = declaredMethods8[i14];
+                            if (method4.getParameterTypes().length != 0 && method4.getReturnType() == Boolean.TYPE) {
+                                XposedBridge.hookMethod(method4, new NoMuteAudio());
+                                i210++;
+                            }
+                        }
+                        MDbg("MadnessXEngine: download mute-audio step disabled x" + i210);
+                    } catch (Throwable th81) {
+                        TraceLoad.error("MadnessXEngine:1594", th81);
+                        MDbg("MadnessXEngine: no mute-audio protocol (" + th81 + ")");
+                    }
+                    MDbg("MadnessXEngine: hooked native video download gate (preventDownload + download ACL + VideoControl)");
+                } catch (Throwable th82) {
+                    TraceLoad.error("MadnessXEngine:1596", th82);
+                    MDbg("MadnessXEngine: no download permission model (" + th82 + ")");
                 }
-                try {
-                    XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageResponseBody", classLoader), new SendRespLog());
-                    SLog("hooked SendMessageResponseBody (send verdict log)");
-                } catch (Throwable th77) {
-                    TraceLoad.error("MadnessXEngine:1828", th77);
-                    SLog("no SendMessageResponseBody (" + th77 + ")");
+                Class clsFindClass110 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.assem.digg.VideoDiggAssem", classLoader);
+                Class<?> clsFindClass111 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.VideoItemParams", classLoader);
+                XposedBridge.hookAllMethods(clsFindClass110, "onViewCreated", new DislikeMount());
+                declaredMethods7 = clsFindClass110.getDeclaredMethods();
+                length7 = declaredMethods7.length;
+                int i211 = 0;
+                while (i13 < length7) {
+                    Method method12 = declaredMethods7[i13];
+                    parameterTypes5 = method12.getParameterTypes();
+                    if (parameterTypes5.length != 1 && parameterTypes5[0] == clsFindClass111 && !Modifier.isAbstract(method12.getModifiers())) {
+                        try {
+                            XposedBridge.hookMethod(method12, new DislikeBind());
+                            i211++;
+                        } catch (Throwable th83) {
+                            TraceLoad.error("MadnessXEngine:1617", th83);
+                        }
+                    }
                 }
+                MDbg("MadnessXEngine: hooked feed dislike button (under VideoDiggAssem, binds=" + i211 + ")");
+                declaredMethod = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.VideoViewCellRootView", classLoader).getDeclaredMethod("dispatchTouchEvent", MotionEvent.class);
+                if (declaredMethod.getReturnType() == Boolean.TYPE) {
+                    throw new IllegalStateException("native feed touch contract");
+                }
+                XposedBridge.hookMethod(declaredMethod, new DislikeTouchDispatch());
+                XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.profile.business.avatar.ProfileAvatarAssem", classLoader), "onViewCreated", new ProfileAlignMirror());
+                XposedHelpers.findAndHookMethod("com.ss.android.ugc.profile.platform.business.header.assemble.ProfileHeaderBaseComponent", classLoader, "onViewCreated", new Object[]{View.class, new ProfileNativeHeader()});
+                installProfileParts(classLoader);
+                MDbg("MadnessXEngine: hooked profile header alignment");
+                declaredMethods6 = XposedHelpers.findClass("X.00MV", classLoader).getDeclaredMethods();
+                length6 = declaredMethods6.length;
+                int i34 = 0;
+                while (i12 < length6) {
+                    method3 = declaredMethods6[i12];
+                    Class<?>[] parameterTypes8 = method3.getParameterTypes();
+                    if (method3.getReturnType() != Integer.TYPE && parameterTypes8.length == 5 && parameterTypes8[0] == Integer.TYPE && parameterTypes8[1] == Integer.TYPE && parameterTypes8[2] == Integer.TYPE && parameterTypes8[3] == String.class && parameterTypes8[4] == Boolean.TYPE) {
+                        XposedBridge.hookMethod(method3, new NativeBottomIconsExperiment());
+                        i34++;
+                    }
+                }
+                MDbg("MadnessXEngine: new bottom icons AB hooks=" + i34);
+                Class clsFindClass28 = XposedHelpers.findClass("X.0M94", classLoader);
+                XposedHelpers.findAndHookMethod(clsFindClass28, "LIZLLL", new Object[]{Boolean.TYPE, new BannerGate()});
+                XposedHelpers.findAndHookMethod(clsFindClass28, "LIZ", new Object[]{new BannerSnap()});
+                MDbg("MadnessXEngine: hooked profile banner gate X.0M94.LIZLLL");
+                XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.profile.business.ur.ui.ProfileEditUsernameFragment", classLoader), "sY", new Object[]{Integer.TYPE, String.class, Boolean.TYPE, new UnameFree()});
+                MDbg("MadnessXEngine: hooked username state sY");
+                XposedHelpers.findAndHookMethod(XposedHelpers.findClass("X.1Flm", classLoader), "LIZ", new Object[]{String.class, Context.class, new UnamePass()});
+                XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.profile.business.ur.editprofileviewmodel.EditProfileNamesViewModel", classLoader), "T23", new Object[]{String.class, Boolean.TYPE, new UnamePass()});
+                XposedBridge.hookAllConstructors(XposedHelpers.findClass("X.0CEE", classLoader), new CameraShow());
+                XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.ui.base.assems.input.camera.ChatRoomCameraVM", classLoader), "onPrepared", new Object[]{new CameraVmUnhide()});
+                MDbg("MadnessXEngine: hooked DM camera status X.0CEE");
+                XposedHelpers.findAndHookMethod("X.0BvC", classLoader, "LIZ", new Object[]{new ForceTrue()});
+                MDbg("MadnessXEngine: hooked camera mvp AB");
+                Class clsFindClass112 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.pluspanel.impl.assem.PlusPanelPanelAssem", classLoader);
+                Class<?> clsFindClass113 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.strategy.businessconfig.ChatFeatureListConf", classLoader);
+                declaredMethods5 = clsFindClass112.getDeclaredMethods();
+                length5 = declaredMethods5.length;
+                i11 = 0;
+                int i212 = 0;
+                while (i11 < length5) {
+                    Method method13 = declaredMethods5[i11];
+                    parameterTypes4 = method13.getParameterTypes();
+                    if (parameterTypes4.length != 2 && parameterTypes4[1] == clsFindClass113 && List.class.isAssignableFrom(method13.getReturnType())) {
+                        Field[] declaredFields = parameterTypes4[c].getDeclaredFields();
+                        int length9 = declaredFields.length;
+                        int i35 = 0;
+                        int i36 = 0;
+                        Field field = null;
+                        while (i35 < length9) {
+                            Field field2 = declaredFields[i35];
+                            if (Modifier.isStatic(field2.getModifiers())) {
+                                methodArr2 = declaredMethods5;
+                            } else {
+                                methodArr2 = declaredMethods5;
+                                if (List.class.isAssignableFrom(field2.getType())) {
+                                    i36++;
+                                    field = field2;
+                                }
+                            }
+                            i35++;
+                            declaredMethods5 = methodArr2;
+                        }
+                        methodArr = declaredMethods5;
+                        if (i36 == 1) {
+                            field.setAccessible(true);
+                            XposedBridge.hookMethod(method13, new PlusRqAlbum(classLoader, field));
+                            i212++;
+                        }
+                    } else {
+                        methodArr = declaredMethods5;
+                    }
+                    i11++;
+                    declaredMethods5 = methodArr;
+                    c = 0;
+                }
+                MDbg("MadnessXEngine: hooked plus-panel filter x" + i212);
+                Class clsFindClass114 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.assem.videocomment.VideoCommentAssem", classLoader);
+                FcBind fcBind2 = new FcBind();
+                declaredMethods4 = clsFindClass114.getDeclaredMethods();
+                length4 = declaredMethods4.length;
+                int i37 = 0;
+                while (i10 < length4) {
+                    Method method14 = declaredMethods4[i10];
+                    parameterTypes3 = method14.getParameterTypes();
+                    if (parameterTypes3.length != 1 && parameterTypes3[0] == Object.class && method14.getReturnType() == Void.TYPE && !Modifier.isAbstract(method14.getModifiers()) && !Modifier.isStatic(method14.getModifiers())) {
+                        try {
+                            XposedBridge.hookMethod(method14, fcBind2);
+                            i37++;
+                        } catch (Throwable th84) {
+                            TraceLoad.error("MadnessXEngine:1686", th84);
+                        }
+                    }
+                }
+                MDbg("MadnessXEngine: hooked friend-comment detection (VideoCommentAssem binds=" + i37 + ")");
+                XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.comment.model.Comment", classLoader), "getAllowDownloadPhoto", new AllowCommentPhotoDownload());
+                Class clsFindClass115 = XposedHelpers.findClass("com.ss.android.ugc.aweme.comment.photocomment.PhotoDetailActivityV2", classLoader);
+                XposedBridge.hookAllMethods(clsFindClass115, "onCreate", new PhotoDetailLife(true));
+                XposedBridge.hookAllMethods(clsFindClass115, "onDestroy", new PhotoDetailLife(false));
+                XposedBridge.hookAllMethods(Bitmap.class, "compress", new CleanPhotoDetailCompress());
+                MDbg("MadnessXEngine: hooked comment save_photo permission gate");
+                tryHookCommunityTabs(classLoader);
+                clsFindClass4 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.chatroom.common.titlebar.BaseSingleChatTitleBarCenterAssem", classLoader);
+                declaredMethods3 = XposedHelpers.findClass("X.0GP9", classLoader).getDeclaredMethods();
+                length3 = declaredMethods3.length;
+                i9 = 0;
+                while (true) {
+                    if (i9 < length3) {
+                        Method method15 = declaredMethods3[i9];
+                        parameterTypes2 = method15.getParameterTypes();
+                        if (parameterTypes2.length != 3 && parameterTypes2[1] == Context.class && parameterTypes2[2] == Integer.TYPE) {
+                            returnType = method15.getReturnType();
+                            break;
+                        }
+                        i9++;
+                    }
+                    returnType = null;
+                    break;
+                }
+                if (returnType == null) {
+                    iHookFP = 0;
+                } else {
+                    iHookFP = hookFP(clsFindClass4, new ActiveTitleBind(), Void.TYPE, 2, returnType, Boolean.TYPE);
+                }
+                StringBuilder sbAppend2 = new StringBuilder().append("title activity bind hooks=").append(iHookFP).append(" model=");
+                if (returnType == null) {
+                    name = "null";
+                } else {
+                    name = returnType.getName();
+                }
+                TLog(sbAppend2.append(name).toString());
+                XposedBridge.hookAllMethods(TextSwitcher.class, "setText", new NativeTitleText());
+                XposedBridge.hookAllMethods(TextSwitcher.class, "setCurrentText", new NativeTitleText());
+                TLog("hooked BaseSingleChatTitleBarCenterAssem.qt");
+                clsFindClass3 = XposedHelpers.findClass("com.ss.android.ugc.aweme.watermark.WaterMarkServiceImpl", classLoader);
+                XposedBridge.hookAllMethods(clsFindClass3, "waterMark", new SkipVideoWatermark());
+                XposedBridge.hookAllMethods(clsFindClass3, "watermarkForTikTokNow", new SkipVideoWatermark());
+                XposedBridge.hookAllMethods(clsFindClass3, "addWaterMarkToImage", new SkipImageWatermark());
+                strArr4 = new String[]{"addAIPortraitWatermarkToImage", "addAITextImageWaterMarkToImage", "addAiChatWaterMarkToImage"};
+                while (i8 < 3) {
+                    XposedBridge.hookAllMethods(clsFindClass3, strArr4[i8], new SkipImg2());
+                }
+                MDbg("MadnessXEngine: hooked WaterMarkServiceImpl (skip watermark)");
+                strArr2 = new String[]{"getSimCountryIso", "getSimCountryIsoForPhone", "getNetworkCountryIso", "getNetworkCountryIsoForPhone", "getSimOperator", "getSimOperatorNumeric", "getSimOperatorNumericForPhone", "getNetworkOperator", "getNetworkOperatorNumeric", "getNetworkOperatorForPhone", "getIccOperatorNumeric", "getSimOperatorName", "getSimOperatorNameForPhone", "getNetworkOperatorName", "getNetworkOperatorNameForPhone", "getSimCarrierIdName", "getSimSpecificCarrierIdName"};
+                while (i6 < 17) {
+                    String str6 = strArr2[i6];
+                    XposedBridge.hookAllMethods(TelephonyManager.class, str6, new TeleSpoof(regionKey(str6), regionDefault(str6)));
+                }
+                XposedBridge.hookAllMethods(TelephonyManager.class, "getSimState", new SimStateSpoof());
+                clsFindClass2 = XposedHelpers.findClass("android.telephony.ServiceState", classLoader);
+                strArr3 = new String[]{"getOperatorNumeric", "getOperatorAlphaLong", "getOperatorAlphaShort"};
+                while (i7 < 3) {
+                    XposedBridge.hookAllMethods(clsFindClass2, strArr3[i7], new ServiceStateRegion());
+                }
+                hookSubscriptionRegion(classLoader);
+                hookJavaRegionConsumers(classLoader);
+                hookSystemRegion();
+                updateNativeRegion(null);
+                hookCarrierRegion(classLoader);
+                hookOwnLabel();
+                hookOwnPackageInfo();
+                MDbg("MadnessXEngine: hooked TelephonyManager + ServiceState + SimState (region spoof)");
+                Class clsFindClass29 = XposedHelpers.findClass("com.ss.android.ugc.aweme.AccountUserService", classLoader);
+                XposedBridge.hookAllMethods(clsFindClass29, "getCurrentUserID", new CaptureUid());
+                XposedBridge.hookAllMethods(clsFindClass29, "getCurUserId", new CaptureUid());
+                MDbg("MadnessXEngine: hooked AccountUserService.getCurrentUserID");
+                Class clsFindClass210 = XposedHelpers.findClass("com.bytedance.retrofit2.SsHttpCall", classLoader);
+                XposedBridge.hookAllMethods(clsFindClass210, "execute", new NetBlock(false));
+                XposedBridge.hookAllMethods(clsFindClass210, "enqueue", new NetBlock(true));
+                MDbg("MadnessXEngine: hooked SsHttpCall for view-report blocking");
+                installProfileBlockRetry(classLoader);
+                XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageResponseBody", classLoader), new SendRespLog());
+                SLog("hooked SendMessageResponseBody (send verdict log)");
                 installNativeGhostOnline(classLoader);
                 installActiveThreshold(classLoader);
                 hookCdnRegion(classLoader);
                 installGhostStoryView(classLoader);
-                try {
-                    Class clsFindClass213 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.typingindicator.timer.TypingStatusSenderTimer", classLoader);
-                    TypingBlock typingBlock2 = new TypingBlock();
-                    declaredMethods2 = clsFindClass213.getDeclaredMethods();
-                    length2 = declaredMethods2.length;
-                    int i35 = 0;
-                    while (i5 < length2) {
-                        method2 = declaredMethods2[i5];
-                        if (Modifier.isStatic(method2.getModifiers())) {
+                Class clsFindClass211 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.typingindicator.timer.TypingStatusSenderTimer", classLoader);
+                TypingBlock typingBlock2 = new TypingBlock();
+                declaredMethods2 = clsFindClass211.getDeclaredMethods();
+                length2 = declaredMethods2.length;
+                int i38 = 0;
+                while (i5 < length2) {
+                    method2 = declaredMethods2[i5];
+                    if (Modifier.isStatic(method2.getModifiers()) && method2.getReturnType() == Void.TYPE) {
+                        try {
+                            XposedBridge.hookMethod(method2, typingBlock2);
+                            i38++;
+                        } catch (Throwable th85) {
+                            TraceLoad.error("MadnessXEngine:1855", th85);
                         }
                     }
-                    MDbg("MadnessXEngine: hooked TypingStatusSenderTimer (" + i35 + " methods)");
-                } catch (Throwable th78) {
-                    TraceLoad.error("MadnessXEngine:1858", th78);
-                    MDbg("MadnessXEngine: no TypingStatusSenderTimer (" + th78 + ")");
                 }
-                try {
-                    XposedHelpers.callStaticMethod(XposedHelpers.findClass("mod.MadnessUI", classLoader), "mxBind", new Object[]{MadnessXEngine.class});
-                    SLog("mxBind -> UI ok");
-                } catch (Throwable th79) {
-                    TraceLoad.error("MadnessXEngine:1875", th79);
-                    SLog("mxBind fail (" + th79 + ")");
-                }
+                MDbg("MadnessXEngine: hooked TypingStatusSenderTimer (" + i38 + " methods)");
+                Class clsFindClass212 = XposedHelpers.findClass("X.0BkO", classLoader);
+                StreakGrab streakGrab2 = new StreakGrab();
+                XposedHelpers.findAndHookMethod(clsFindClass212, "LJI", new Object[]{List.class, streakGrab2});
+                XposedHelpers.findAndHookMethod(clsFindClass212, "LJIIIZ", new Object[]{"com.ss.android.ugc.aweme.im.streak.api.StreakData", String.class, streakGrab2});
+                SLog("hooked StreakDataManager X.0OCt (streak capture)");
+                XposedHelpers.callStaticMethod(XposedHelpers.findClass("mod.MadnessUI", classLoader), "mxBind", new Object[]{MadnessXEngine.class});
+                SLog("mxBind -> UI ok");
                 schedulerBootstrap();
-                try {
-                    Class clsFindClass214 = XposedHelpers.findClass("X.061k", classLoader);
-                    arrayList = new ArrayList();
-                    declaredMethods = clsFindClass214.getDeclaredMethods();
-                    length = declaredMethods.length;
-                    i2 = 0;
-                    while (i < length) {
-                        method = declaredMethods[i];
-                        parameterTypes = method.getParameterTypes();
-                        if (!Modifier.isStatic(method.getModifiers())) {
-                            if (parameterTypes.length == 0) {
-                                arrayList.add(method);
-                                i2++;
-                            } else if (parameterTypes.length != 1) {
-                            }
+                Class clsFindClass213 = XposedHelpers.findClass("X.0BhJ", classLoader);
+                XposedBridge.hookAllConstructors(clsFindClass213, new HandlerGrab());
+                XposedHelpers.findAndHookMethod(clsFindClass213, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new SendLog()});
+                XposedHelpers.findAndHookMethod(clsFindClass213, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new ElusiveSend()});
+                XposedHelpers.findAndHookMethod(clsFindClass213, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new MadCryptSend()});
+                SLog("hooked SendMsgManager X.0foC.LJJJI (send log + mgr grab)");
+                XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.message.content.TextContent", classLoader), "getText", new MadCryptGetText());
+                MDbg("MadCrypt: hooked TextContent.getText");
+                NotifDecrypt notifDecrypt2 = new NotifDecrypt();
+                XposedBridge.hookAllMethods(NotificationManager.class, "notify", notifDecrypt2);
+                XposedBridge.hookAllMethods(NotificationManager.class, "notifyAsUser", notifDecrypt2);
+                XposedBridge.hookAllMethods(Service.class, "startForeground", notifDecrypt2);
+                MDbg("MadCrypt: hooked NotificationManager.notify (push decrypt)");
+                XposedBridge.hookAllMethods(XposedHelpers.findClass("X.0bFj", classLoader), "build", new MadCryptBuild());
+                MDbg("MadCrypt: hooked MessageBuilder.build");
+                XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.message.content.TextContent", classLoader), new MadCryptComposeCtor());
+                MDbg("MadCrypt: hooked TextContent ctor (compose)");
+                XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageRequestBody", classLoader), new ReqLog());
+                SLog("hooked SendMessageRequestBody (wire send log)");
+                XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageP2PRequestBody", classLoader), new ReqLog());
+                SLog("hooked SendMessageP2PRequestBody (wire send log)");
+                XposedBridge.hookAllConstructors(XposedHelpers.findClass("X.0BVZ", classLoader), new ConvStoreGrab());
+                SLog("hooked conv store X.0g1Q");
+                clsFindClass = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.contacts.api.model.IMUser", classLoader);
+                userGrab = new UserGrab();
+                strArr = new String[]{"getDisplayName", "getNickName", "getUid", "getSecUid", "getFollowStatus", "isMAF"};
+                i4 = 0;
+                while (i3 < 6) {
+                    XposedHelpers.findAndHookMethod(clsFindClass, strArr[i3], new Object[]{userGrab});
+                    i4++;
+                }
+                XposedBridge.hookAllConstructors(clsFindClass, userGrab);
+                SLog("hooked IMUser (user cache) getters=" + i4);
+                Class<?> clsFindClass214 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sharepanel.impl.relations.data.manager.MAFListManager", classLoader);
+                MAF_CLASS = clsFindClass214;
+                XposedBridge.hookAllMethods(clsFindClass214, "LIZ", new MafAdd());
+                MDbg("MadnessXEngine: hooked MAFListManager.LIZ (mutual friends)");
+                MDbg("MadnessXEngine: hooked CaptionKevaServiceImpl.LJJJJLI (force native comment auto-translate)");
+                Class clsFindClass215 = XposedHelpers.findClass("X.061k", classLoader);
+                arrayList = new ArrayList();
+                declaredMethods = clsFindClass215.getDeclaredMethods();
+                length = declaredMethods.length;
+                i2 = 0;
+                int i39 = 0;
+                while (i < length) {
+                    method = declaredMethods[i];
+                    parameterTypes = method.getParameterTypes();
+                    if (Modifier.isStatic(method.getModifiers()) && method.getReturnType() == Boolean.TYPE) {
+                        if (parameterTypes.length == 0) {
+                            arrayList.add(method);
+                            i2++;
+                        } else if (parameterTypes.length != 1 && parameterTypes[0] == Boolean.TYPE) {
+                            arrayList.add(method);
+                            i39++;
                         }
                     }
-                    if (i2 == 2) {
-                    }
+                }
+                if (i2 == 2 || i39 != 1) {
                     throw new IllegalStateException("unexpected native translation gate signatures");
-                } catch (Throwable th80) {
-                    TraceLoad.error("MadnessXEngine:xlateToggle", th80);
-                    MDbg("MadnessXEngine: no translate toggle gate (" + th80 + ")");
                 }
-            }
-            try {
-                declaredMethods8 = XposedHelpers.findClass("com.ss.android.ugc.trill.download.protocol.muteaudio.AwemeVideoMuteAudioAbilityProtocol", classLoader).getDeclaredMethods();
-                length8 = declaredMethods8.length;
-                int i210 = 0;
-                while (i15 < length8) {
-                    method4 = declaredMethods8[i15];
-                    if (method4.getParameterTypes().length != 0 && method4.getReturnType() == Boolean.TYPE) {
-                        XposedBridge.hookMethod(method4, new NoMuteAudio());
-                        i210++;
-                    }
+                Iterator it = arrayList.iterator();
+                while (it.hasNext()) {
+                    XposedBridge.hookMethod((Method) it.next(), new XlateToggleGate());
                 }
-                MDbg("MadnessXEngine: download mute-audio step disabled x" + i210);
-            } catch (Throwable th81) {
-                TraceLoad.error("MadnessXEngine:1594", th81);
-                MDbg("MadnessXEngine: no mute-audio protocol (" + th81 + ")");
-            }
-            MDbg("MadnessXEngine: hooked native video download gate (preventDownload + download ACL + VideoControl)");
-        } catch (Throwable th82) {
-            TraceLoad.error("MadnessXEngine:1596", th82);
-            MDbg("MadnessXEngine: no download permission model (" + th82 + ")");
-        }
-        try {
-            XposedHelpers.findAndHookMethod("com.bytedance.tux.sheet.actionsheet.TuxActionSheet", classLoader, "onCreateView", new Object[]{LayoutInflater.class, ViewGroup.class, Bundle.class, new DlChoiceQualities(classLoader)});
-            MDbg("MadnessXEngine: hooked TuxActionSheet (download choice -> qualities)");
-        } catch (Throwable th83) {
-            TraceLoad.error("MadnessXEngine:dlChoice", th83);
-            MDbg("MadnessXEngine: no TuxActionSheet (" + th83 + ")");
-        }
-        try {
-            XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.homepage.ui.view.tab.top.MainTabStrip", classLoader), new TopTabsHide());
-            MDbg("MadnessXEngine: hooked MainTabStrip (hide top tabs)");
-        } catch (Throwable th84) {
-            TraceLoad.error("MadnessXEngine:topTabs", th84);
-            MDbg("MadnessXEngine: no MainTabStrip (" + th84 + ")");
-        }
-        installNativeAuthorRows(classLoader);
-        ExactCounters.install(classLoader);
-        try {
-            Class clsFindClass110 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.assem.digg.VideoDiggAssem", classLoader);
-            Class<?> clsFindClass111 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.VideoItemParams", classLoader);
-            XposedBridge.hookAllMethods(clsFindClass110, "onViewCreated", new DislikeMount());
-            declaredMethods7 = clsFindClass110.getDeclaredMethods();
-            length7 = declaredMethods7.length;
-            int i211 = 0;
-            while (i14 < length7) {
-                Method method12 = declaredMethods7[i14];
-                parameterTypes5 = method12.getParameterTypes();
-                if (parameterTypes5.length != 1 && parameterTypes5[0] == clsFindClass111 && !Modifier.isAbstract(method12.getModifiers())) {
-                    try {
-                        XposedBridge.hookMethod(method12, new DislikeBind());
-                        i211++;
-                    } catch (Throwable th85) {
-                        TraceLoad.error("MadnessXEngine:1617", th85);
-                    }
-                }
-            }
-            MDbg("MadnessXEngine: hooked feed dislike button (under VideoDiggAssem, binds=" + i211 + ")");
-            declaredMethod = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.VideoViewCellRootView", classLoader).getDeclaredMethod("dispatchTouchEvent", MotionEvent.class);
-            if (declaredMethod.getReturnType() == Boolean.TYPE) {
-                throw new IllegalStateException("native feed touch contract");
-            }
-            XposedBridge.hookMethod(declaredMethod, new DislikeTouchDispatch());
-            XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.profile.business.avatar.ProfileAvatarAssem", classLoader), "onViewCreated", new ProfileAlignMirror());
-            XposedHelpers.findAndHookMethod("com.ss.android.ugc.profile.platform.business.header.assemble.ProfileHeaderBaseComponent", classLoader, "onViewCreated", new Object[]{View.class, new ProfileNativeHeader()});
-            installProfileParts(classLoader);
-            MDbg("MadnessXEngine: hooked profile header alignment");
-            declaredMethods6 = XposedHelpers.findClass("X.00MV", classLoader).getDeclaredMethods();
-            length6 = declaredMethods6.length;
-            int i37 = 0;
-            while (i13 < length6) {
-                method3 = declaredMethods6[i13];
-                Class<?>[] parameterTypes8 = method3.getParameterTypes();
-                if (method3.getReturnType() != Integer.TYPE && parameterTypes8.length == 5 && parameterTypes8[0] == Integer.TYPE && parameterTypes8[1] == Integer.TYPE && parameterTypes8[2] == Integer.TYPE && parameterTypes8[3] == String.class && parameterTypes8[4] == Boolean.TYPE) {
-                    XposedBridge.hookMethod(method3, new NativeBottomIconsExperiment());
-                    i37++;
-                }
-            }
-            MDbg("MadnessXEngine: new bottom icons AB hooks=" + i37);
-            Class clsFindClass112 = XposedHelpers.findClass("X.0M94", classLoader);
-            XposedHelpers.findAndHookMethod(clsFindClass112, "LIZLLL", new Object[]{Boolean.TYPE, new BannerGate()});
-            XposedHelpers.findAndHookMethod(clsFindClass112, "LIZ", new Object[]{new BannerSnap()});
-            MDbg("MadnessXEngine: hooked profile banner gate X.0M94.LIZLLL");
-            XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.profile.business.ur.ui.ProfileEditUsernameFragment", classLoader), "sY", new Object[]{Integer.TYPE, String.class, Boolean.TYPE, new UnameFree()});
-            MDbg("MadnessXEngine: hooked username state sY");
-            XposedHelpers.findAndHookMethod(XposedHelpers.findClass("X.1Flm", classLoader), "LIZ", new Object[]{String.class, Context.class, new UnamePass()});
-            XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.profile.business.ur.editprofileviewmodel.EditProfileNamesViewModel", classLoader), "T23", new Object[]{String.class, Boolean.TYPE, new UnamePass()});
-            XposedBridge.hookAllConstructors(XposedHelpers.findClass("X.0CEE", classLoader), new CameraShow());
-            XposedHelpers.findAndHookMethod(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.ui.base.assems.input.camera.ChatRoomCameraVM", classLoader), "onPrepared", new Object[]{new CameraVmUnhide()});
-            MDbg("MadnessXEngine: hooked DM camera status X.0CEE");
-            XposedHelpers.findAndHookMethod("X.0BvC", classLoader, "LIZ", new Object[]{new ForceTrue()});
-            MDbg("MadnessXEngine: hooked camera mvp AB");
-            Class clsFindClass113 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.pluspanel.impl.assem.PlusPanelPanelAssem", classLoader);
-            Class<?> clsFindClass114 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.strategy.businessconfig.ChatFeatureListConf", classLoader);
-            declaredMethods5 = clsFindClass113.getDeclaredMethods();
-            length5 = declaredMethods5.length;
-            i12 = 0;
-            int i38 = 0;
-            while (i12 < length5) {
-                Method method13 = declaredMethods5[i12];
-                parameterTypes4 = method13.getParameterTypes();
-                if (parameterTypes4.length != 2 && parameterTypes4[1] == clsFindClass114 && List.class.isAssignableFrom(method13.getReturnType())) {
-                    Field[] declaredFields = parameterTypes4[c].getDeclaredFields();
-                    int length9 = declaredFields.length;
-                    int i39 = 0;
-                    int i40 = 0;
-                    Field field = null;
-                    while (i39 < length9) {
-                        Field field2 = declaredFields[i39];
-                        if (Modifier.isStatic(field2.getModifiers())) {
-                            methodArr2 = declaredMethods5;
-                        } else {
-                            methodArr2 = declaredMethods5;
-                            if (List.class.isAssignableFrom(field2.getType())) {
-                                i40++;
-                                field = field2;
-                            }
-                        }
-                        i39++;
-                        declaredMethods5 = methodArr2;
-                    }
-                    methodArr = declaredMethods5;
-                    if (i40 == 1) {
-                        field.setAccessible(true);
-                        XposedBridge.hookMethod(method13, new PlusRqAlbum(classLoader, field));
-                        i38++;
-                    }
-                } else {
-                    methodArr = declaredMethods5;
-                }
-                i12++;
-                declaredMethods5 = methodArr;
-                c = 0;
-            }
-            MDbg("MadnessXEngine: hooked plus-panel filter x" + i38);
-            Class clsFindClass215 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.assem.videocomment.VideoCommentAssem", classLoader);
-            FcBind fcBind2 = new FcBind();
-            declaredMethods4 = clsFindClass215.getDeclaredMethods();
-            length4 = declaredMethods4.length;
-            int i310 = 0;
-            while (i11 < length4) {
-                Method method14 = declaredMethods4[i11];
-                parameterTypes3 = method14.getParameterTypes();
-                if (parameterTypes3.length != 1 && parameterTypes3[0] == Object.class && method14.getReturnType() == Void.TYPE && !Modifier.isAbstract(method14.getModifiers()) && !Modifier.isStatic(method14.getModifiers())) {
-                    try {
-                        XposedBridge.hookMethod(method14, fcBind2);
-                        i310++;
-                    } catch (Throwable th86) {
-                        TraceLoad.error("MadnessXEngine:1686", th86);
-                    }
-                }
-            }
-            MDbg("MadnessXEngine: hooked friend-comment detection (VideoCommentAssem binds=" + i310 + ")");
-            XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.comment.model.Comment", classLoader), "getAllowDownloadPhoto", new AllowCommentPhotoDownload());
-            Class clsFindClass115 = XposedHelpers.findClass("com.ss.android.ugc.aweme.comment.photocomment.PhotoDetailActivityV2", classLoader);
-            XposedBridge.hookAllMethods(clsFindClass115, "onCreate", new PhotoDetailLife(true));
-            XposedBridge.hookAllMethods(clsFindClass115, "onDestroy", new PhotoDetailLife(false));
-            XposedBridge.hookAllMethods(Bitmap.class, "compress", new CleanPhotoDetailCompress());
-            MDbg("MadnessXEngine: hooked comment save_photo permission gate");
-            tryHookCommunityTabs(classLoader);
-            clsFindClass4 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.chatroom.common.titlebar.BaseSingleChatTitleBarCenterAssem", classLoader);
-            declaredMethods3 = XposedHelpers.findClass("X.0GP9", classLoader).getDeclaredMethods();
-            length3 = declaredMethods3.length;
-            i9 = 3;
-            i10 = 0;
-            while (true) {
-                if (i10 < length3) {
-                    Method method15 = declaredMethods3[i10];
-                    parameterTypes2 = method15.getParameterTypes();
-                    if (parameterTypes2.length != i9 && parameterTypes2[1] == Context.class && parameterTypes2[2] == Integer.TYPE) {
-                        returnType = method15.getReturnType();
-                        break;
-                    } else {
-                        i10++;
-                        i9 = 3;
-                    }
-                }
-                returnType = null;
-                break;
-            }
-            if (returnType == null) {
-                iHookFP = 0;
-            } else {
-                iHookFP = hookFP(clsFindClass4, new ActiveTitleBind(), Void.TYPE, 2, returnType, Boolean.TYPE);
-            }
-            StringBuilder sbAppend2 = new StringBuilder().append("title activity bind hooks=").append(iHookFP).append(" model=");
-            if (returnType == null) {
-                name = "null";
-            } else {
-                name = returnType.getName();
-            }
-            TLog(sbAppend2.append(name).toString());
-            XposedBridge.hookAllMethods(TextSwitcher.class, "setText", new NativeTitleText());
-            XposedBridge.hookAllMethods(TextSwitcher.class, "setCurrentText", new NativeTitleText());
-            TLog("hooked BaseSingleChatTitleBarCenterAssem.qt");
-            clsFindClass3 = XposedHelpers.findClass("com.ss.android.ugc.aweme.watermark.WaterMarkServiceImpl", classLoader);
-            XposedBridge.hookAllMethods(clsFindClass3, "waterMark", new SkipVideoWatermark());
-            XposedBridge.hookAllMethods(clsFindClass3, "watermarkForTikTokNow", new SkipVideoWatermark());
-            XposedBridge.hookAllMethods(clsFindClass3, "addWaterMarkToImage", new SkipImageWatermark());
-            strArr4 = new String[]{"addAIPortraitWatermarkToImage", "addAITextImageWaterMarkToImage", "addAiChatWaterMarkToImage"};
-            while (i8 < 3) {
-                XposedBridge.hookAllMethods(clsFindClass3, strArr4[i8], new SkipImg2());
-            }
-            MDbg("MadnessXEngine: hooked WaterMarkServiceImpl (skip watermark)");
-            strArr2 = new String[]{"getSimCountryIso", "getSimCountryIsoForPhone", "getNetworkCountryIso", "getNetworkCountryIsoForPhone", "getSimOperator", "getSimOperatorNumeric", "getSimOperatorNumericForPhone", "getNetworkOperator", "getNetworkOperatorNumeric", "getNetworkOperatorForPhone", "getIccOperatorNumeric", "getSimOperatorName", "getSimOperatorNameForPhone", "getNetworkOperatorName", "getNetworkOperatorNameForPhone", "getSimCarrierIdName", "getSimSpecificCarrierIdName"};
-            while (i6 < 17) {
-                String str6 = strArr2[i6];
-                XposedBridge.hookAllMethods(TelephonyManager.class, str6, new TeleSpoof(regionKey(str6), regionDefault(str6)));
-            }
-            XposedBridge.hookAllMethods(TelephonyManager.class, "getSimState", new SimStateSpoof());
-            clsFindClass2 = XposedHelpers.findClass("android.telephony.ServiceState", classLoader);
-            strArr3 = new String[]{"getOperatorNumeric", "getOperatorAlphaLong", "getOperatorAlphaShort"};
-            while (i7 < 3) {
-                XposedBridge.hookAllMethods(clsFindClass2, strArr3[i7], new ServiceStateRegion());
-            }
-            hookSubscriptionRegion(classLoader);
-            hookJavaRegionConsumers(classLoader);
-            hookSystemRegion();
-            updateNativeRegion(null);
-            hookCarrierRegion(classLoader);
-            hookOwnLabel();
-            hookOwnPackageInfo();
-            MDbg("MadnessXEngine: hooked TelephonyManager + ServiceState + SimState (region spoof)");
-            Class clsFindClass216 = XposedHelpers.findClass("com.ss.android.ugc.aweme.AccountUserService", classLoader);
-            XposedBridge.hookAllMethods(clsFindClass216, "getCurrentUserID", new CaptureUid());
-            XposedBridge.hookAllMethods(clsFindClass216, "getCurUserId", new CaptureUid());
-            MDbg("MadnessXEngine: hooked AccountUserService.getCurrentUserID");
-            Class clsFindClass217 = XposedHelpers.findClass("com.bytedance.retrofit2.SsHttpCall", classLoader);
-            XposedBridge.hookAllMethods(clsFindClass217, "execute", new NetBlock(false));
-            XposedBridge.hookAllMethods(clsFindClass217, "enqueue", new NetBlock(true));
-            MDbg("MadnessXEngine: hooked SsHttpCall for view-report blocking");
-            XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageResponseBody", classLoader), new SendRespLog());
-            SLog("hooked SendMessageResponseBody (send verdict log)");
-            installNativeGhostOnline(classLoader);
-            installActiveThreshold(classLoader);
-            hookCdnRegion(classLoader);
-            installGhostStoryView(classLoader);
-            Class clsFindClass218 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.typingindicator.timer.TypingStatusSenderTimer", classLoader);
-            TypingBlock typingBlock3 = new TypingBlock();
-            declaredMethods2 = clsFindClass218.getDeclaredMethods();
-            length2 = declaredMethods2.length;
-            int i311 = 0;
-            while (i5 < length2) {
-                method2 = declaredMethods2[i5];
-                if (Modifier.isStatic(method2.getModifiers()) && method2.getReturnType() == Void.TYPE) {
-                    try {
-                        XposedBridge.hookMethod(method2, typingBlock3);
-                        i311++;
-                    } catch (Throwable th87) {
-                        TraceLoad.error("MadnessXEngine:1855", th87);
-                    }
-                }
-            }
-            MDbg("MadnessXEngine: hooked TypingStatusSenderTimer (" + i311 + " methods)");
-            Class clsFindClass219 = XposedHelpers.findClass("X.0BkO", classLoader);
-            StreakGrab streakGrab3 = new StreakGrab();
-            XposedHelpers.findAndHookMethod(clsFindClass219, "LJI", new Object[]{List.class, streakGrab3});
-            XposedHelpers.findAndHookMethod(clsFindClass219, "LJIIIZ", new Object[]{"com.ss.android.ugc.aweme.im.streak.api.StreakData", String.class, streakGrab3});
-            SLog("hooked StreakDataManager X.0OCt (streak capture)");
-            XposedHelpers.callStaticMethod(XposedHelpers.findClass("mod.MadnessUI", classLoader), "mxBind", new Object[]{MadnessXEngine.class});
-            SLog("mxBind -> UI ok");
-            schedulerBootstrap();
-            Class clsFindClass2110 = XposedHelpers.findClass("X.0BhJ", classLoader);
-            XposedBridge.hookAllConstructors(clsFindClass2110, new HandlerGrab());
-            XposedHelpers.findAndHookMethod(clsFindClass2110, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new SendLog()});
-            XposedHelpers.findAndHookMethod(clsFindClass2110, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new ElusiveSend()});
-            XposedHelpers.findAndHookMethod(clsFindClass2110, "LJJJI", new Object[]{"X.0BZI", Boolean.TYPE, "X.0BWv", new MadCryptSend()});
-            SLog("hooked SendMsgManager X.0foC.LJJJI (send log + mgr grab)");
-            XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.message.content.TextContent", classLoader), "getText", new MadCryptGetText());
-            MDbg("MadCrypt: hooked TextContent.getText");
-            NotifDecrypt notifDecrypt3 = new NotifDecrypt();
-            XposedBridge.hookAllMethods(NotificationManager.class, "notify", notifDecrypt3);
-            XposedBridge.hookAllMethods(NotificationManager.class, "notifyAsUser", notifDecrypt3);
-            XposedBridge.hookAllMethods(Service.class, "startForeground", notifDecrypt3);
-            MDbg("MadCrypt: hooked NotificationManager.notify (push decrypt)");
-            XposedBridge.hookAllMethods(XposedHelpers.findClass("X.0bFj", classLoader), "build", new MadCryptBuild());
-            MDbg("MadCrypt: hooked MessageBuilder.build");
-            XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.message.content.TextContent", classLoader), new MadCryptComposeCtor());
-            MDbg("MadCrypt: hooked TextContent ctor (compose)");
-            XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageRequestBody", classLoader), new ReqLog());
-            SLog("hooked SendMessageRequestBody (wire send log)");
-            XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.SendMessageP2PRequestBody", classLoader), new ReqLog());
-            SLog("hooked SendMessageP2PRequestBody (wire send log)");
-            XposedBridge.hookAllConstructors(XposedHelpers.findClass("X.0BVZ", classLoader), new ConvStoreGrab());
-            SLog("hooked conv store X.0g1Q");
-            clsFindClass = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.contacts.api.model.IMUser", classLoader);
-            userGrab = new UserGrab();
-            strArr = new String[]{"getDisplayName", "getNickName", "getUid", "getSecUid", "getFollowStatus", "isMAF"};
-            i4 = 0;
-            while (i3 < 6) {
-                XposedHelpers.findAndHookMethod(clsFindClass, strArr[i3], new Object[]{userGrab});
-                i4++;
-            }
-            XposedBridge.hookAllConstructors(clsFindClass, userGrab);
-            SLog("hooked IMUser (user cache) getters=" + i4);
-            Class<?> clsFindClass2111 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sharepanel.impl.relations.data.manager.MAFListManager", classLoader);
-            MAF_CLASS = clsFindClass2111;
-            XposedBridge.hookAllMethods(clsFindClass2111, "LIZ", new MafAdd());
-            MDbg("MadnessXEngine: hooked MAFListManager.LIZ (mutual friends)");
-            MDbg("MadnessXEngine: hooked CaptionKevaServiceImpl.LJJJJLI (force native comment auto-translate)");
-            Class clsFindClass2112 = XposedHelpers.findClass("X.061k", classLoader);
-            arrayList = new ArrayList();
-            declaredMethods = clsFindClass2112.getDeclaredMethods();
-            length = declaredMethods.length;
-            i2 = 0;
-            int i312 = 0;
-            while (i < length) {
-                method = declaredMethods[i];
-                parameterTypes = method.getParameterTypes();
-                if (!Modifier.isStatic(method.getModifiers()) && method.getReturnType() == Boolean.TYPE) {
-                    if (parameterTypes.length == 0) {
-                        arrayList.add(method);
-                        i2++;
-                    } else if (parameterTypes.length != 1 && parameterTypes[0] == Boolean.TYPE) {
-                        arrayList.add(method);
-                        i312++;
-                    }
-                }
-            }
-            if (i2 == 2 || i312 != 1) {
-                throw new IllegalStateException("unexpected native translation gate signatures");
-            }
-            Iterator it = arrayList.iterator();
-            while (it.hasNext()) {
-                XposedBridge.hookMethod((Method) it.next(), new XlateToggleGate());
-            }
-            MDbg("MadnessXEngine XLATE: hooked availability gates=" + arrayList.size() + " class=" + clsFindClass2112.getName() + "; initial requests enabled, native state retained");
-            try {
-                XposedHelpers.findAndHookMethod("com.ss.android.ugc.aweme.translation.service.TranslationKevaServiceImpl", classLoader, "LIZ", new Object[]{new XlateActive()});
-                MDbg("MadnessXEngine: hooked translate-all CTA gates");
-            } catch (Throwable th88) {
-                TraceLoad.error("MadnessXEngine:xlateCta", th88);
-                MDbg("MadnessXEngine: no translate-all CTA gates (" + th88 + ")");
-            }
-            try {
-                int i41 = 0;
-                for (Method method16 : XposedHelpers.findClass("X.061Z", classLoader).getDeclaredMethods()) {
-                    if (Modifier.isStatic(method16.getModifiers()) && method16.getParameterTypes().length == 0 && method16.getReturnType() == Boolean.TYPE) {
-                        i41++;
-                    }
-                }
-                MDbg("MadnessXEngine: hooked comment translate-all default gate x" + i41);
-            } catch (Throwable th89) {
-                TraceLoad.error("MadnessXEngine:xlateNoDefault", th89);
-                MDbg("MadnessXEngine: no translate-all default gate (" + th89 + ")");
-            }
-            try {
-                XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onResume", new Object[]{new AnimFragment()});
-            } catch (Throwable th90) {
-                TraceLoad.error("MadnessXEngine:2020", th90);
-                MDbg("MadnessXEngine: no androidx Fragment (" + th90 + ")");
-            }
-            try {
-                XposedHelpers.findAndHookMethod(Dialog.class, "show", new Object[]{new AnimDialog()});
-            } catch (Throwable th91) {
-                TraceLoad.error("MadnessXEngine:2024", th91);
-            }
-            try {
-                XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.RequestBody", classLoader), new ReadBodyStrip());
-                MDbg("MadnessXEngine: hooked IM RequestBody (read-receipt strip, any channel)");
-            } catch (Throwable th92) {
-                TraceLoad.error("MadnessXEngine:2034", th92);
-                MDbg("MadnessXEngine: no IM RequestBody (" + th92 + ")");
-            }
-            try {
+                MDbg("MadnessXEngine XLATE: hooked availability gates=" + arrayList.size() + " class=" + clsFindClass215.getName() + "; initial requests enabled, native state retained");
                 try {
-                    XposedHelpers.findAndHookMethod("com.bytedance.tux.sheet.BaseSheet", classLoader, "onCreateDialog", new Object[]{Bundle.class, new OwnSheetCreate()});
+                    XposedHelpers.findAndHookMethod("com.ss.android.ugc.aweme.translation.service.TranslationKevaServiceImpl", classLoader, "LIZ", new Object[]{new XlateActive()});
+                    MDbg("MadnessXEngine: hooked translate-all CTA gates");
+                } catch (Throwable th86) {
+                    TraceLoad.error("MadnessXEngine:xlateCta", th86);
+                    MDbg("MadnessXEngine: no translate-all CTA gates (" + th86 + ")");
+                }
+                try {
+                    int i40 = 0;
+                    for (Method method16 : XposedHelpers.findClass("X.061Z", classLoader).getDeclaredMethods()) {
+                        if (Modifier.isStatic(method16.getModifiers()) && method16.getParameterTypes().length == 0 && method16.getReturnType() == Boolean.TYPE) {
+                            i40++;
+                        }
+                    }
+                    MDbg("MadnessXEngine: hooked comment translate-all default gate x" + i40);
+                } catch (Throwable th87) {
+                    TraceLoad.error("MadnessXEngine:xlateNoDefault", th87);
+                    MDbg("MadnessXEngine: no translate-all default gate (" + th87 + ")");
+                }
+                try {
+                    XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onResume", new Object[]{new AnimFragment()});
+                } catch (Throwable th88) {
+                    TraceLoad.error("MadnessXEngine:2020", th88);
+                    MDbg("MadnessXEngine: no androidx Fragment (" + th88 + ")");
+                }
+                try {
+                    XposedHelpers.findAndHookMethod(Dialog.class, "show", new Object[]{new AnimDialog()});
+                } catch (Throwable th89) {
+                    TraceLoad.error("MadnessXEngine:2024", th89);
+                }
+                try {
+                    XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.bytedance.im.core.proto.RequestBody", classLoader), new ReadBodyStrip());
+                    MDbg("MadnessXEngine: hooked IM RequestBody (read-receipt strip, any channel)");
+                } catch (Throwable th90) {
+                    TraceLoad.error("MadnessXEngine:2034", th90);
+                    MDbg("MadnessXEngine: no IM RequestBody (" + th90 + ")");
+                }
+                try {
+                    try {
+                        XposedHelpers.findAndHookMethod("com.bytedance.tux.sheet.BaseSheet", classLoader, "onCreateDialog", new Object[]{Bundle.class, new OwnSheetCreate()});
+                    } catch (Throwable th91) {
+                        TraceLoad.error("MadnessXEngine:ownSheetCreate", th91);
+                    }
+                    XposedHelpers.findAndHookMethod("android.app.Dialog", classLoader, "show", new Object[]{new NativeBlurShow()});
+                    XposedHelpers.findAndHookMethod("android.app.Dialog", classLoader, "dismiss", new Object[]{new NativeBlurDismiss()});
+                    try {
+                        XposedHelpers.findAndHookMethod("android.app.Dialog", classLoader, "hide", new Object[]{new NativeBlurDismiss()});
+                    } catch (Throwable th92) {
+                        TraceLoad.error("MadnessXEngine:2056", th92);
+                    }
+                    MDbg("MadnessXEngine: hooked Dialog show/dismiss (native backdrop blur)");
                 } catch (Throwable th93) {
                     TraceLoad.error("MadnessXEngine:2058", th93);
                     MDbg("MadnessXEngine: no native-blur hook (" + th93 + ")");
                 }
-            } catch (Throwable th94) {
-                TraceLoad.error("MadnessXEngine:ownSheetCreate", th94);
-            }
-            XposedHelpers.findAndHookMethod("android.app.Dialog", classLoader, "show", new Object[]{new NativeBlurShow()});
-            XposedHelpers.findAndHookMethod("android.app.Dialog", classLoader, "dismiss", new Object[]{new NativeBlurDismiss()});
-            try {
-                XposedHelpers.findAndHookMethod("android.app.Dialog", classLoader, "hide", new Object[]{new NativeBlurDismiss()});
-            } catch (Throwable th95) {
-                TraceLoad.error("MadnessXEngine:2056", th95);
-            }
-            MDbg("MadnessXEngine: hooked Dialog show/dismiss (native backdrop blur)");
-            try {
-                XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onResume", new Object[]{new CommentBlurRes()});
-                XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onPause", new Object[]{new CommentBlurClear()});
-                MDbg("MadnessXEngine: hooked comment-fragment blur");
-            } catch (Throwable th96) {
-                TraceLoad.error("MadnessXEngine:2068", th96);
-                MDbg("MadnessXEngine: no comment-blur hook (" + th96 + ")");
-            }
-            try {
-                int i42 = 0;
-                for (Method method17 : XposedHelpers.findClass("com.bytedance.tiktok.homepage.mainfragment.toolbar.search.SearchIconOutServiceImpl", classLoader).getDeclaredMethods()) {
-                    if (!method17.getReturnType().isPrimitive() && method17.getReturnType() != Object.class && method17.getParameterTypes().length >= 3) {
-                        XposedBridge.hookMethod(method17, new SearchGenGot(classLoader));
-                        i42++;
-                    }
-                }
-                MDbg("MadnessXEngine: hooked search icon service x" + i42 + " (quick ghost)");
-            } catch (Throwable th97) {
-                TraceLoad.error("MadnessXEngine:searchghost", th97);
-            }
-            String[] strArr14 = {"X.09Yf", "X.09Yb", "X.09iE", "X.09iC", "X.1Hm7"};
-            for (int i43 = 0; i43 < 5; i43++) {
                 try {
-                    Class clsFindClass30 = XposedHelpers.findClass(strArr14[i43], classLoader);
-                    XposedBridge.hookAllMethods(clsFindClass30, "LJIIIZ", new RoundCircle());
-                    XposedBridge.hookAllMethods(clsFindClass30, "draw", new RoundDraw());
-                } catch (Throwable th98) {
-                    TraceLoad.error("MadnessXEngine:round", th98);
-                }
-            }
-            try {
-                XposedHelpers.findAndHookMethod(GradientDrawable.class, "setCornerRadius", new Object[]{Float.TYPE, new RoundGlobal(0)});
-                XposedHelpers.findAndHookMethod(GradientDrawable.class, "setCornerRadii", new Object[]{float[].class, new RoundGlobal(1)});
-                XposedHelpers.findAndHookMethod(Outline.class, "setRoundRect", new Object[]{Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE, Float.TYPE, new RoundGlobal(4)});
-                XposedHelpers.findAndHookMethod(Outline.class, "setOval", new Object[]{Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE, new OvalOutline()});
-                XposedHelpers.findAndHookMethod(GradientDrawable.class, "setShape", new Object[]{Integer.TYPE, new OvalShape()});
-                XposedHelpers.findAndHookMethod(GradientDrawable.class, "onBoundsChange", new Object[]{Rect.class, new OvalBounds()});
-            } catch (Throwable th99) {
-                TraceLoad.error("MadnessXEngine:roundglobal", th99);
-            }
-            String[] strArr15 = {"com.ss.android.ugc.aweme.ad.feed.adexperience.AdFeeDeductionStandardBannerAssem", "com.ss.android.ugc.aweme.ad.feed.liveshopping.AdAnoleSlotBottomBannerAssem", "com.ss.android.ugc.aweme.commercialize.feed.assem.interactivead.AdInteractiveAssem", "com.ss.android.ugc.aweme.commercialize.feed.assem.midad.MidAdCellComponent", "com.ss.android.ugc.aweme.feed.adapter.ad.adcard.AdCardRootAssem", "com.ss.android.ugc.aweme.feed.adapter.widget.ad.AdAboveInteractiveSlotLiveWidget", "com.ss.android.ugc.aweme.feed.adapter.widget.ad.AdAboveSponsorSlotLiveWidget", "com.ss.android.ugc.aweme.feed.adapter.widget.ad.AdCardWidget", "com.ss.android.ugc.feed.platform.panel.midad.MidAdComponent"};
-            for (int i44 = 0; i44 < 9; i44++) {
-                try {
-                    Class clsFindClass31 = XposedHelpers.findClass(strArr15[i44], classLoader);
-                    String[] strArr16 = {"onViewCreated", "onCreate", "onBind", "onBindView"};
-                    for (int i45 = 0; i45 < 4; i45++) {
-                        XposedBridge.hookAllMethods(clsFindClass31, strArr16[i45], new AdOverlayHide());
-                    }
-                } catch (Throwable th100) {
-                    TraceLoad.error("MadnessXEngine:adoverlay", th100);
-                }
-            }
-            try {
-                XposedHelpers.findAndHookMethod(View.class, "setKeepScreenOn", new Object[]{Boolean.TYPE, new SleepKeep(0)});
-                XposedHelpers.findAndHookMethod(Window.class, "addFlags", new Object[]{Integer.TYPE, new SleepKeep(1)});
-                XposedHelpers.findAndHookMethod(Window.class, "setFlags", new Object[]{Integer.TYPE, Integer.TYPE, new SleepKeep(2)});
-            } catch (Throwable th101) {
-                TraceLoad.error("MadnessXEngine:sleep", th101);
-            }
-            try {
-                for (Method method18 : XposedHelpers.findClass("com.by.andInflater.upvote_layout_feed_white_bars_opt_v2", classLoader).getDeclaredMethods()) {
-                    if (View.class.isAssignableFrom(method18.getReturnType())) {
-                        XposedBridge.hookMethod(method18, new RepostBarBuilt());
-                    }
-                }
-            } catch (Throwable th102) {
-                TraceLoad.error("MadnessXEngine:repostbar", th102);
-            }
-            try {
-                Class clsFindClass32 = XposedHelpers.findClass("com.ss.android.ugc.aweme.player.sdk.impl.SimplifyAsyncPlayer", classLoader);
-                Class<?> clsFindClass33 = XposedHelpers.findClass("com.ss.android.ugc.aweme.player.sdk.api.OnUIPlayListener", classLoader);
-                for (Method method19 : clsFindClass32.getDeclaredMethods()) {
-                    if (method19.getParameterTypes().length == 1 && method19.getParameterTypes()[0] == clsFindClass33) {
-                        XposedBridge.hookMethod(method19, new PhraseListenerReg());
-                    }
+                    XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onResume", new Object[]{new CommentBlurRes()});
+                    XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onPause", new Object[]{new CommentBlurClear()});
+                    MDbg("MadnessXEngine: hooked comment-fragment blur");
+                } catch (Throwable th94) {
+                    TraceLoad.error("MadnessXEngine:2068", th94);
+                    MDbg("MadnessXEngine: no comment-blur hook (" + th94 + ")");
                 }
                 try {
-                    Class clsFindClass34 = XposedHelpers.findClass("X.00pr", classLoader);
-                    for (Method method20 : clsFindClass34.getDeclaredMethods()) {
-                        Class<?>[] parameterTypes9 = method20.getParameterTypes();
-                        if (parameterTypes9.length == 1 && !parameterTypes9[0].isPrimitive() && !parameterTypes9[0].getName().startsWith("java.") && !parameterTypes9[0].getName().startsWith("android.") && method20.getReturnType() == Void.TYPE && !Modifier.isStatic(method20.getModifiers())) {
-                            XposedBridge.hookMethod(method20, new PhrasePlayerActive());
+                    int i41 = 0;
+                    for (Method method17 : XposedHelpers.findClass("com.bytedance.tiktok.homepage.mainfragment.toolbar.search.SearchIconOutServiceImpl", classLoader).getDeclaredMethods()) {
+                        if (!method17.getReturnType().isPrimitive() && method17.getReturnType() != Object.class && method17.getParameterTypes().length >= 3) {
+                            XposedBridge.hookMethod(method17, new SearchGenGot(classLoader));
+                            i41++;
                         }
+                    }
+                    MDbg("MadnessXEngine: hooked search icon service x" + i41 + " (quick ghost)");
+                } catch (Throwable th95) {
+                    TraceLoad.error("MadnessXEngine:searchghost", th95);
+                }
+                try {
+                    int i42 = 0;
+                    for (Method method18 : XposedHelpers.findClass("X.00MV", classLoader).getDeclaredMethods()) {
+                        Class<?> returnType2 = method18.getReturnType();
+                        if (!Modifier.isAbstract(method18.getModifiers()) && (returnType2 == Integer.TYPE || returnType2 == Boolean.TYPE || returnType2 == Long.TYPE || returnType2 == Float.TYPE || returnType2 == Double.TYPE)) {
+                            for (Class<?> cls : method18.getParameterTypes()) {
+                                if (cls == String.class) {
+                                    XposedBridge.hookMethod(method18, new AbFlag());
+                                    i42++;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    for (Method method19 : XposedHelpers.findClass("X.00MV", classLoader).getDeclaredMethods()) {
+                        Class<?>[] parameterTypes9 = method19.getParameterTypes();
+                        if (method19.getReturnType() == Object.class && parameterTypes9.length == 4 && parameterTypes9[0] == Class.class) {
+                            if (parameterTypes9[2] == String.class) {
+                                XposedBridge.hookMethod(method19, new AbConfig());
+                            }
+                        }
+                    }
+                    MDbg("MadnessXEngine: AB getters hooked x" + i42);
+                } catch (Throwable th96) {
+                    TraceLoad.error("MadnessXEngine:abFlags", th96);
+                }
+                try {
+                    for (Method method20 : XposedHelpers.findClass("X.05gC", classLoader).getDeclaredMethods()) {
+                        Class<?>[] parameterTypes10 = method20.getParameterTypes();
+                        if (parameterTypes10.length == 3 && parameterTypes10[0] == Float.TYPE && parameterTypes10[1] == Float.TYPE && "com.ss.android.ugc.aweme.feed.model.Aweme".equals(parameterTypes10[2].getName())) {
+                            XposedBridge.hookMethod(method20, new TapHeartTint());
+                        }
+                    }
+                } catch (Throwable th97) {
+                    TraceLoad.error("MadnessXEngine:tapHeart", th97);
+                }
+                try {
+                    XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.common.widget.VerticalViewPager", classLoader), new SwipeTuneMount());
+                } catch (Throwable th98) {
+                    TraceLoad.error("MadnessXEngine:swipeTune", th98);
+                }
+                try {
+                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.detail.prefab.DetailNavBarAssem", classLoader), "onViewCreated", new DetailBackIcon());
+                } catch (Throwable th99) {
+                    TraceLoad.error("MadnessXEngine:detailback", th99);
+                }
+                try {
+                    Class clsFindClass30 = XposedHelpers.findClass("com.ss.android.ugc.aweme.search.entry.core.viewmodel.DetailFeedSearchHelper", classLoader);
+                    Class<?> clsFindClass31 = XposedHelpers.findClass("com.bytedance.tux.icon.TuxIconView", classLoader);
+                    int i43 = 0;
+                    for (Method method21 : clsFindClass30.getDeclaredMethods()) {
+                        for (Class<?> cls2 : method21.getParameterTypes()) {
+                            if (cls2 == clsFindClass31) {
+                                XposedBridge.hookMethod(method21, new DetailSearchIcon());
+                                i43++;
+                                break;
+                            }
+                        }
+                    }
+                    MDbg("MadnessXEngine: hooked detail search icon x" + i43);
+                } catch (Throwable th100) {
+                    TraceLoad.error("MadnessXEngine:detailsearch", th100);
+                }
+                String[] strArr14 = {"X.09Yf", "X.09Yb", "X.09iE", "X.09iC", "X.1Hm7"};
+                for (int i44 = 0; i44 < 5; i44++) {
+                    try {
+                        Class clsFindClass32 = XposedHelpers.findClass(strArr14[i44], classLoader);
+                        XposedBridge.hookAllMethods(clsFindClass32, "LJIIIZ", new RoundCircle());
+                        XposedBridge.hookAllMethods(clsFindClass32, "draw", new RoundDraw());
+                    } catch (Throwable th101) {
+                        TraceLoad.error("MadnessXEngine:round", th101);
+                    }
+                }
+                try {
+                    XposedHelpers.findAndHookMethod(GradientDrawable.class, "setCornerRadius", new Object[]{Float.TYPE, new RoundGlobal(0)});
+                    XposedHelpers.findAndHookMethod(GradientDrawable.class, "setCornerRadii", new Object[]{float[].class, new RoundGlobal(1)});
+                    XposedHelpers.findAndHookMethod(Outline.class, "setRoundRect", new Object[]{Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE, Float.TYPE, new RoundGlobal(4)});
+                    XposedHelpers.findAndHookMethod(Outline.class, "setOval", new Object[]{Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE, new OvalOutline()});
+                    XposedHelpers.findAndHookMethod(GradientDrawable.class, "setShape", new Object[]{Integer.TYPE, new OvalShape()});
+                    XposedHelpers.findAndHookMethod(GradientDrawable.class, "onBoundsChange", new Object[]{Rect.class, new OvalBounds()});
+                } catch (Throwable th102) {
+                    TraceLoad.error("MadnessXEngine:roundglobal", th102);
+                }
+                String[] strArr15 = {"com.ss.android.ugc.aweme.ad.feed.adexperience.AdFeeDeductionStandardBannerAssem", "com.ss.android.ugc.aweme.ad.feed.liveshopping.AdAnoleSlotBottomBannerAssem", "com.ss.android.ugc.aweme.commercialize.feed.assem.interactivead.AdInteractiveAssem", "com.ss.android.ugc.aweme.commercialize.feed.assem.midad.MidAdCellComponent", "com.ss.android.ugc.aweme.feed.adapter.ad.adcard.AdCardRootAssem", "com.ss.android.ugc.aweme.feed.adapter.widget.ad.AdAboveInteractiveSlotLiveWidget", "com.ss.android.ugc.aweme.feed.adapter.widget.ad.AdAboveSponsorSlotLiveWidget", "com.ss.android.ugc.aweme.feed.adapter.widget.ad.AdCardWidget", "com.ss.android.ugc.feed.platform.panel.midad.MidAdComponent"};
+                for (int i45 = 0; i45 < 9; i45++) {
+                    try {
+                        Class clsFindClass33 = XposedHelpers.findClass(strArr15[i45], classLoader);
+                        String[] strArr16 = {"onViewCreated", "onCreate", "onBind", "onBindView"};
+                        for (int i46 = 0; i46 < 4; i46++) {
+                            XposedBridge.hookAllMethods(clsFindClass33, strArr16[i46], new AdOverlayHide());
+                        }
+                    } catch (Throwable th103) {
+                        TraceLoad.error("MadnessXEngine:adoverlay", th103);
+                    }
+                }
+                try {
+                    XposedHelpers.findAndHookMethod(View.class, "setKeepScreenOn", new Object[]{Boolean.TYPE, new SleepKeep(0)});
+                    XposedHelpers.findAndHookMethod(Window.class, "addFlags", new Object[]{Integer.TYPE, new SleepKeep(1)});
+                    XposedHelpers.findAndHookMethod(Window.class, "setFlags", new Object[]{Integer.TYPE, Integer.TYPE, new SleepKeep(2)});
+                } catch (Throwable th104) {
+                    TraceLoad.error("MadnessXEngine:sleep", th104);
+                }
+                try {
+                    for (Method method22 : XposedHelpers.findClass("com.by.andInflater.upvote_layout_feed_white_bars_opt_v2", classLoader).getDeclaredMethods()) {
+                        if (View.class.isAssignableFrom(method22.getReturnType())) {
+                            XposedBridge.hookMethod(method22, new RepostBarBuilt());
+                        }
+                    }
+                } catch (Throwable th105) {
+                    TraceLoad.error("MadnessXEngine:repostbar", th105);
+                }
+                try {
+                    Class clsFindClass34 = XposedHelpers.findClass("com.ss.android.ugc.aweme.player.sdk.impl.SimplifyAsyncPlayer", classLoader);
+                    Class<?> clsFindClass35 = XposedHelpers.findClass("com.ss.android.ugc.aweme.player.sdk.api.OnUIPlayListener", classLoader);
+                    for (Method method23 : clsFindClass34.getDeclaredMethods()) {
+                        if (method23.getParameterTypes().length == 1 && method23.getParameterTypes()[0] == clsFindClass35) {
+                            XposedBridge.hookMethod(method23, new PhraseListenerReg());
+                        }
+                    }
+                    try {
+                        Class clsFindClass36 = XposedHelpers.findClass("X.00pr", classLoader);
+                        for (Method method24 : clsFindClass36.getDeclaredMethods()) {
+                            Class<?>[] parameterTypes11 = method24.getParameterTypes();
+                            if (parameterTypes11.length == 1 && !parameterTypes11[0].isPrimitive() && !parameterTypes11[0].getName().startsWith("java.") && !parameterTypes11[0].getName().startsWith("android.") && method24.getReturnType() == Void.TYPE && !Modifier.isStatic(method24.getModifiers())) {
+                                XposedBridge.hookMethod(method24, new PhrasePlayerActive());
+                            }
+                        }
+                        XposedBridge.hookAllMethods(clsFindClass36, "start", new PhrasePlayerActive());
+                        XposedBridge.hookAllMethods(clsFindClass36, "resume", new PhrasePlayerActive());
+                        XposedBridge.hookAllMethods(clsFindClass36, "pause", new PhrasePlayerStop());
+                        XposedBridge.hookAllMethods(clsFindClass36, "stop", new PhrasePlayerStop());
+                        XposedBridge.hookAllMethods(clsFindClass36, "release", new PhrasePlayerStop());
+                    } catch (Throwable th106) {
+                        TraceLoad.error("MadnessXEngine:phraseV3", th106);
+                    }
+                    try {
+                        XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.ttm.player.NativeSubInfo", classLoader), "onSubInfoCallback", new PhraseCue());
+                    } catch (Throwable th107) {
+                        TraceLoad.error("MadnessXEngine:subinfo", th107);
+                    }
+                    try {
+                        XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.autocaption.refactor.CaptionDisplayUIData", classLoader), new CaptionShown());
+                    } catch (Throwable th108) {
+                        TraceLoad.error("MadnessXEngine:captionShown", th108);
+                    }
+                    try {
+                        for (Method method25 : XposedHelpers.findClass("X.0U1K", classLoader).getDeclaredMethods()) {
+                            Class<?>[] parameterTypes12 = method25.getParameterTypes();
+                            if (method25.getReturnType() == Path.class && parameterTypes12.length == 6 && parameterTypes12[5] == Boolean.TYPE) {
+                                XposedBridge.hookMethod(method25, new BubbleNoDrop());
+                            }
+                        }
+                    } catch (Throwable th109) {
+                        TraceLoad.error("MadnessXEngine:bubblePath", th109);
                     }
                     XposedBridge.hookAllMethods(clsFindClass34, "start", new PhrasePlayerActive());
                     XposedBridge.hookAllMethods(clsFindClass34, "resume", new PhrasePlayerActive());
                     XposedBridge.hookAllMethods(clsFindClass34, "pause", new PhrasePlayerStop());
                     XposedBridge.hookAllMethods(clsFindClass34, "stop", new PhrasePlayerStop());
                     XposedBridge.hookAllMethods(clsFindClass34, "release", new PhrasePlayerStop());
-                } catch (Throwable th103) {
-                    TraceLoad.error("MadnessXEngine:phraseV3", th103);
-                }
-                try {
-                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.ttm.player.NativeSubInfo", classLoader), "onSubInfoCallback", new PhraseCue());
-                } catch (Throwable th104) {
-                    TraceLoad.error("MadnessXEngine:subinfo", th104);
-                }
-                try {
-                    XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.autocaption.refactor.CaptionDisplayUIData", classLoader), new CaptionShown());
-                } catch (Throwable th105) {
-                    TraceLoad.error("MadnessXEngine:captionShown", th105);
-                }
-                try {
-                    for (Method method21 : XposedHelpers.findClass("X.0U1K", classLoader).getDeclaredMethods()) {
-                        Class<?>[] parameterTypes10 = method21.getParameterTypes();
-                        if (method21.getReturnType() == Path.class && parameterTypes10.length == 6 && parameterTypes10[5] == Boolean.TYPE) {
-                            XposedBridge.hookMethod(method21, new BubbleNoDrop());
-                        }
-                    }
-                } catch (Throwable th106) {
-                    TraceLoad.error("MadnessXEngine:bubblePath", th106);
-                }
-                XposedBridge.hookAllMethods(clsFindClass32, "start", new PhrasePlayerActive());
-                XposedBridge.hookAllMethods(clsFindClass32, "resume", new PhrasePlayerActive());
-                XposedBridge.hookAllMethods(clsFindClass32, "pause", new PhrasePlayerStop());
-                XposedBridge.hookAllMethods(clsFindClass32, "stop", new PhrasePlayerStop());
-                XposedBridge.hookAllMethods(clsFindClass32, "release", new PhrasePlayerStop());
-                XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.assem.progressbar.VideoProgressBarAssem", classLoader), "onViewCreated", new PhraseBarView());
-            } catch (Throwable th107) {
-                TraceLoad.error("MadnessXEngine:phrase", th107);
-            }
-            try {
-                XposedHelpers.findAndHookMethod("com.ss.android.ugc.aweme.profile.model.User", classLoader, "isBlock", new Object[]{new OwnBlockView()});
-            } catch (Throwable th108) {
-                TraceLoad.error("MadnessXEngine:ownBlockView", th108);
-            }
-            String[] strArr17 = {"X.09YJ", "X.13g5"};
-            for (int i46 = 0; i46 < 2; i46++) {
-                try {
-                    for (Method method22 : XposedHelpers.findClass(strArr17[i46], classLoader).getDeclaredMethods()) {
-                        if (("draw".equals(method22.getName()) || "dispatchDraw".equals(method22.getName())) && method22.getParameterTypes().length == 1 && method22.getParameterTypes()[0] == Canvas.class) {
-                            XposedBridge.hookMethod(method22, new RingDraw());
-                        }
-                    }
-                } catch (Throwable th109) {
-                    TraceLoad.error("MadnessXEngine:ring", th109);
-                }
-            }
-            String[] strArr18 = {"com.ss.android.ugc.feed.platform.panel.autoscroll.AutoScrollButtonAssem", "com.ss.android.ugc.feed.platform.panel.autoscroll.AutoScrollButtonAssemV2", "com.ss.android.ugc.feed.platform.panel.autoscroll.AutoScrollButtonAssemV2NoText"};
-            for (int i47 = 0; i47 < 3; i47++) {
-                try {
-                    XposedBridge.hookAllMethods(XposedHelpers.findClass(strArr18[i47], classLoader), "onViewCreated", new AutoScrollBtnView());
+                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.assem.progressbar.VideoProgressBarAssem", classLoader), "onViewCreated", new PhraseBarView());
                 } catch (Throwable th110) {
-                    TraceLoad.error("MadnessXEngine:autoscroll", th110);
+                    TraceLoad.error("MadnessXEngine:phrase", th110);
                 }
-            }
-            try {
-                int i48 = 0;
-                for (Method method23 : XposedHelpers.findClass("com.bytedance.tiktok.homepage.mainfragment.toolbar.LiveIconGenerator", classLoader).getDeclaredMethods()) {
-                    Class<?>[] parameterTypes11 = method23.getParameterTypes();
-                    boolean z2 = parameterTypes11.length == 1 && parameterTypes11[0] == Context.class && View.class.isAssignableFrom(method23.getReturnType());
-                    boolean z3 = parameterTypes11.length == 1 && parameterTypes11[0] == ImageView.class;
-                    if ((z2 || z3) && !Modifier.isAbstract(method23.getModifiers())) {
-                        XposedBridge.hookMethod(method23, new LiveIconKeep());
-                        i48++;
-                    }
-                }
-                MDbg("MadnessXEngine: hooked live icon generator x" + i48);
-            } catch (Throwable th111) {
-                TraceLoad.error("MadnessXEngine:liveicon", th111);
-            }
-            try {
-                XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onResume", new Object[]{new CommentPanelRes()});
-                XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onPause", new Object[]{new CommentPanelPause()});
-                XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onHiddenChanged", new Object[]{Boolean.TYPE, new CommentPanelHidden()});
-            } catch (Throwable th112) {
-                TraceLoad.error("MadnessXEngine:cmtpanel", th112);
-            }
-            try {
-                XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onResume", new Object[]{new SidebarFragRes()});
-                MDbg("MadnessXEngine: hooked sidebar-fragment inject");
-            } catch (Throwable th113) {
-                TraceLoad.error("MadnessXEngine:2074", th113);
-                MDbg("MadnessXEngine: no sidebar-frag hook (" + th113 + ")");
-            }
-            String[] strArr19 = {"com.ss.android.ugc.aweme.sidebar.SidebarPageFragment", "com.ss.android.ugc.aweme.sidebar.profile.ProfileSidebarPageFragment", "com.ss.android.ugc.profile.business.profile.menu.ProfilePageMenuFragment"};
-            for (int i49 = 0; i49 < 3; i49++) {
-                String str7 = strArr19[i49];
                 try {
-                    Class clsFindClass35 = XposedHelpers.findClass(str7, classLoader);
-                    SidebarFragRes sidebarFragRes = new SidebarFragRes();
-                    for (Method method24 : clsFindClass35.getDeclaredMethods()) {
-                        String name2 = method24.getName();
-                        if (name2.equals("onResume") || name2.equals("onViewCreated") || name2.equals("onNodeShow") || name2.equals("onStart")) {
-                            try {
-                                XposedBridge.hookMethod(method24, sidebarFragRes);
-                            } catch (Throwable th114) {
-                                TraceLoad.error("MadnessXEngine:2089", th114);
-                            }
-                        }
-                    }
-                    MDbg("MadnessXEngine: hooked drawer fragment " + str7);
-                } catch (Throwable th115) {
-                    TraceLoad.error("MadnessXEngine:2093", th115);
-                    MDbg("MadnessXEngine: no " + str7 + " (" + th115 + ")");
+                    XposedHelpers.findAndHookMethod("com.ss.android.ugc.aweme.profile.model.User", classLoader, "isBlock", new Object[]{new OwnBlockView()});
+                } catch (Throwable th111) {
+                    TraceLoad.error("MadnessXEngine:ownBlockView", th111);
                 }
-            }
-            try {
-                NoShrink noShrink = new NoShrink();
-                XposedHelpers.findAndHookMethod(View.class, "setScaleX", new Object[]{Float.TYPE, noShrink});
-                XposedHelpers.findAndHookMethod(View.class, "setScaleY", new Object[]{Float.TYPE, noShrink});
-                MDbg("MadnessXEngine: hooked View.setScale (no comment shrink)");
-            } catch (Throwable th116) {
-                TraceLoad.error("MadnessXEngine:2102", th116);
-                MDbg("MadnessXEngine: no no-shrink hook (" + th116 + ")");
-            }
-            try {
-                int i50 = 0;
-                for (Method method25 : XposedHelpers.findClass("com.ss.android.ugc.feed.platform.cell.shrink.VideoShrinkComponent", classLoader).getDeclaredMethods()) {
-                    Class<?>[] parameterTypes12 = method25.getParameterTypes();
-                    if (method25.getReturnType() == Void.TYPE && !Modifier.isStatic(method25.getModifiers())) {
-                        boolean z4 = parameterTypes12.length == 3 && parameterTypes12[0] == Float.TYPE && parameterTypes12[1] == Float.TYPE && !parameterTypes12[2].isPrimitive();
-                        boolean z5 = parameterTypes12.length == 3 && parameterTypes12[0] == Long.TYPE && parameterTypes12[1] == Boolean.TYPE && parameterTypes12[2] == Boolean.TYPE;
-                        if (z4 || z5) {
-                            XposedBridge.hookMethod(method25, new NoVideoShrink(z5));
-                            i50++;
-                        }
-                    }
-                }
-                MDbg("MadnessXEngine: hooked VideoShrinkComponent x" + i50 + " (no video lift)");
-            } catch (Throwable th117) {
-                TraceLoad.error("MadnessXEngine:vsc", th117);
-                MDbg("MadnessXEngine: no VideoShrinkComponent hook (" + th117 + ")");
-            }
-            try {
-                Class clsFindClass36 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.FeedItemList", classLoader);
-                XposedBridge.hookAllMethods(clsFindClass36, "getItems", new FeedFilter());
-                XposedBridge.hookAllMethods(clsFindClass36, "getAwemeList", new FeedFilter());
-                XposedBridge.hookAllMethods(clsFindClass36, "setItems", new FeedFilterArg());
-                MDbg("MadnessXEngine: hooked FeedItemList (content filter)");
-            } catch (Throwable th118) {
-                TraceLoad.error("MadnessXEngine:2111", th118);
-                MDbg("MadnessXEngine: no FeedItemList (" + th118 + ")");
-            }
-            for (String str8 : "X.0ysA".equals("X.0ysA") ? new String[]{"X.0ysA"} : new String[]{"X.0ysA", "X.0ysA"}) {
-                try {
-                    Class clsFindClass37 = XposedHelpers.findClass(str8, classLoader);
-                    XposedBridge.hookAllMethods(clsFindClass37, "LIZIZ", new NativeReadFactory());
-                    XposedBridge.hookAllMethods(clsFindClass37, "LIZIZ", new ReadSlotEverywhere(classLoader));
-                    RLog("hooked read factory " + str8 + ".LIZIZ (+force slot)");
-                } catch (Throwable th119) {
-                    TraceLoad.error("MadnessXEngine:2124", th119);
-                    RLog("read factory MISSING " + str8 + ":" + th119.getClass().getSimpleName());
-                }
-            }
-            try {
-                XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.data.model.MessageStatusDataKt", classLoader), "findMaxLessOrEqualsThan", new ReadWatermark());
-                RLog("hooked MessageStatusDataKt.findMaxLessOrEqualsThan (read watermark)");
-            } catch (Throwable th120) {
-                TraceLoad.error("MadnessXEngine:2131", th120);
-                RLog("read watermark MISSING: " + th120);
-            }
-            try {
-                XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.data.model.MessageStatusDataKt", classLoader), "binarySearchReadMessage", new ReadStoreCapture());
-                RLog("hooked MessageStatusDataKt.binarySearchReadMessage (read store capture)");
-            } catch (Throwable th121) {
-                TraceLoad.error("MadnessXEngine:2138", th121);
-                RLog("read store capture MISSING: " + th121);
-            }
-            try {
-                Class clsFindClass38 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.chatlist.impl.ui.viewholder.chatlistvo.ChatListSingleChatVH", classLoader);
-                Class clsFindClass39 = XposedHelpers.findClass("X.0BfB", classLoader);
-                int i51 = 0;
-                for (Method method26 : clsFindClass38.getDeclaredMethods()) {
-                    Class<?>[] parameterTypes13 = method26.getParameterTypes();
-                    if (method26.getReturnType() == Void.TYPE && parameterTypes13.length == 2 && parameterTypes13[1] == Integer.TYPE && clsFindClass39.isAssignableFrom(parameterTypes13[0])) {
-                        method26.setAccessible(true);
-                        XposedBridge.hookMethod(method26, new InboxReadTime(classLoader));
-                        i51++;
-                        TLog("hooked native inbox binder " + method26.getName() + "(" + parameterTypes13[0].getName() + ",int)");
-                    }
-                }
-                if (i51 == 0) {
-                    TLog("native inbox binder signature MISSING");
-                }
-            } catch (Throwable th122) {
-                TraceLoad.error("MadnessXEngine:2158", th122);
-                TLog("read-time hook error=" + th122.getClass().getSimpleName());
-            }
-            try {
-                Class clsFindClass40 = XposedHelpers.findClass("X.0Bes", classLoader);
-                XposedBridge.hookAllMethods(clsFindClass40, "LIZ", new InboxSeenScope(classLoader));
-                XposedBridge.hookAllMethods(clsFindClass40, "LJII", new InboxActivityScope());
-                XposedBridge.hookAllMethods(clsFindClass40, "LJII", new InboxSeenText());
-                RLog("hooked inbox seen scope .LIZ/.LJII (inbox seen time)");
-                XposedBridge.hookAllConstructors(XposedHelpers.findClass("X.0NFI", classLoader), new ActivityLine());
-                RLog("hooked activity-line ctor (inbox activity line)");
-            } catch (Throwable th123) {
-                TraceLoad.error("MadnessXEngine:2169", th123);
-                RLog("inbox seen hook MISSING: " + th123);
-            }
-            try {
-                XposedHelpers.findAndHookMethod(Window.class, "setFlags", new Object[]{Integer.TYPE, Integer.TYPE, new NoSecureFlag()});
-                XposedHelpers.findAndHookMethod(Window.class, "addFlags", new Object[]{Integer.TYPE, new NoSecureFlag()});
-                XposedHelpers.findAndHookMethod(SurfaceView.class, "setSecure", new Object[]{Boolean.TYPE, new NoSecureSurface()});
-                MDbg("MadnessXEngine: hooked FLAG_SECURE (screenshot unblock)");
-            } catch (Throwable th124) {
-                TraceLoad.error("MadnessXEngine:2193", th124);
-                MDbg("MadnessXEngine: no FLAG_SECURE hook (" + th124 + ")");
-            }
-            try {
-                DirectLink directLink = new DirectLink();
-                XposedHelpers.findAndHookMethod(Activity.class, "startActivityForResult", new Object[]{Intent.class, Integer.TYPE, Bundle.class, directLink});
-                XposedHelpers.findAndHookMethod(ContextWrapper.class, "startActivity", new Object[]{Intent.class, directLink});
-                XposedHelpers.findAndHookMethod(ContextWrapper.class, "startActivity", new Object[]{Intent.class, Bundle.class, directLink});
-                RLog("hooked startActivity (direct links), pref=" + prefOnByDefault("direct_links"));
-            } catch (Throwable th125) {
-                TraceLoad.error("MadnessXEngine:2205", th125);
-                RLog("direct-link hook MISSING: " + th125);
-            }
-            try {
-                XposedBridge.hookAllMethods(XposedHelpers.findClass("com.bytedance.router.SmartRoute", classLoader), "open", new DirectRoute());
-                RLog("hooked SmartRoute.open (direct links)");
-            } catch (Throwable th126) {
-                TraceLoad.error("MadnessXEngine:2210", th126);
-                RLog("SmartRoute hook MISSING: " + th126);
-            }
-            try {
-                Class clsFindClass41 = XposedHelpers.findClass("X.01cm", classLoader);
-                SparkThirdOpen sparkThirdOpen = new SparkThirdOpen();
-                Class<?> clsFindClass42 = XposedHelpers.findClass("com.bytedance.hybrid.spark.third.router.SparkThirdContext", classLoader);
-                int i52 = 0;
-                for (Method method27 : clsFindClass41.getDeclaredMethods()) {
-                    for (Class<?> cls : method27.getParameterTypes()) {
-                        if (cls == clsFindClass42) {
-                            try {
-                                XposedBridge.hookMethod(method27, sparkThirdOpen);
-                                i52++;
-                                break;
-                            } catch (Throwable th127) {
-                                TraceLoad.error("MadnessXEngine:2221", th127);
-                            }
-                        }
-                    }
-                }
-                RLog("hooked spark third-party link opener x" + i52);
-            } catch (Throwable th128) {
-                TraceLoad.error("MadnessXEngine:2223", th128);
-                RLog("spark opener hook MISSING: " + th128);
-            }
-            try {
-                RLog("hooked BioProfileLinkComponent (Context,String) openers x" + hookFP(XposedHelpers.findClass("com.ss.android.ugc.profile.business.profile.BioProfileLinkComponent", classLoader), new BioLinkOpen(), Void.TYPE, 2, Context.class, String.class));
-            } catch (Throwable th129) {
-                TraceLoad.error("MadnessXEngine:2231", th129);
-                RLog("bio link hook MISSING: " + th129);
-            }
-            try {
-                XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.messagelist.skeleton.cell.IMSkeletonLayoutPowerCell", classLoader), "onBindItemView", new InChatStamp(classLoader));
-                MDbg("MadnessXEngine: hooked IMSkeletonLayoutPowerCell.onBindItemView (in-chat stamp)");
-            } catch (Throwable th130) {
-                TraceLoad.error("MadnessXEngine:2240", th130);
-                MDbg("MadnessXEngine: no chat-cell hook (" + th130 + ")");
-            }
-            try {
-                loadDeleted();
-                Class<?> clsFindMsgClass = findMsgClass(classLoader);
-                String[] strArr20 = {"X.0aqS", "X.0BhJ"};
-                int i53 = 0;
-                for (int i54 = 0; i54 < 2; i54++) {
-                    String str9 = strArr20[i54];
+                String[] strArr17 = {"X.09YJ", "X.13g5", "com.ss.android.ugc.aweme.avatar.AvatarComponentView", "X.08Mi"};
+                for (int i47 = 0; i47 < 4; i47++) {
                     try {
-                        Class clsFindClass43 = XposedHelpers.findClass(str9, classLoader);
-                        int iAll = HookUtils.all(clsFindClass43, "LJJLL", new RecallCapture());
-                        if (iAll == 0) {
-                            try {
-                                iAll = hookFP(clsFindClass43, new RecallCapture(), Void.TYPE, 3, clsFindMsgClass, String.class);
-                            } catch (Throwable th131) {
-                                th = th131;
-                                TraceLoad.error("MadnessXEngine:2256", th);
+                        for (Method method26 : XposedHelpers.findClass(strArr17[i47], classLoader).getDeclaredMethods()) {
+                            if (("draw".equals(method26.getName()) || "dispatchDraw".equals(method26.getName()) || "onDraw".equals(method26.getName())) && method26.getParameterTypes().length == 1 && method26.getParameterTypes()[0] == Canvas.class) {
+                                XposedBridge.hookMethod(method26, new RingDraw());
                             }
                         }
-                        if (iAll > 0) {
-                            i53++;
-                            MDbg("MadnessXEngine: recall capture hooked " + iAll + " on " + str9);
-                        }
-                    } catch (Throwable th132) {
-                        th = th132;
+                    } catch (Throwable th112) {
+                        TraceLoad.error("MadnessXEngine:ring", th112);
                     }
                 }
                 try {
-                    Class clsFindClass44 = XposedHelpers.findClass("X.0BZI", classLoader);
-                    XposedBridge.hookAllMethods(clsFindClass44, "isRecalled", new RecallHide());
-                    XposedBridge.hookAllMethods(clsFindClass44, "getContent", new RecallContent());
-                    XposedBridge.hookAllMethods(clsFindClass44, "getContentPB", new RecallContentPB());
+                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.bytedance.lighten.loader.SmartImageView", classLoader), "setCircleOptions", new CircleReset());
+                } catch (Throwable th113) {
+                    TraceLoad.error("MadnessXEngine:circleReset", th113);
+                }
+                String[] strArr18 = {"com.ss.android.ugc.feed.platform.panel.autoscroll.AutoScrollComponent", "com.ss.android.ugc.feed.platform.panel.autoscroll.AutoScrollButtonAssem", "com.ss.android.ugc.feed.platform.panel.autoscroll.AutoScrollButtonAssemV2", "com.ss.android.ugc.feed.platform.panel.autoscroll.AutoScrollButtonAssemV2NoText", "com.ss.android.ugc.feed.platform.panel.autoscroll.AutoScrollSwitchAssem"};
+                for (int i48 = 0; i48 < 5; i48++) {
+                    String str7 = strArr18[i48];
+                    try {
+                        MDbg("MadnessXEngine: autoscroll hook " + str7.substring(str7.lastIndexOf(46) + 1) + " x" + XposedBridge.hookAllMethods(XposedHelpers.findClass(str7, classLoader), "onViewCreated", new AutoScrollBtnView()).size());
+                    } catch (Throwable th114) {
+                        TraceLoad.error("MadnessXEngine:autoscroll", th114);
+                        MDbg("MadnessXEngine: autoscroll no " + str7.substring(str7.lastIndexOf(46) + 1) + " (" + th114 + ")");
+                    }
+                }
+                try {
+                    int i49 = 0;
+                    for (Method method27 : XposedHelpers.findClass("com.bytedance.tiktok.homepage.mainfragment.toolbar.LiveIconGenerator", classLoader).getDeclaredMethods()) {
+                        Class<?>[] parameterTypes13 = method27.getParameterTypes();
+                        boolean z2 = parameterTypes13.length == 1 && parameterTypes13[0] == Context.class && View.class.isAssignableFrom(method27.getReturnType());
+                        boolean z3 = parameterTypes13.length == 1 && parameterTypes13[0] == ImageView.class;
+                        if ((z2 || z3) && !Modifier.isAbstract(method27.getModifiers())) {
+                            XposedBridge.hookMethod(method27, new LiveIconKeep());
+                            i49++;
+                        }
+                    }
+                    MDbg("MadnessXEngine: hooked live icon generator x" + i49);
+                } catch (Throwable th115) {
+                    TraceLoad.error("MadnessXEngine:liveicon", th115);
+                }
+                try {
+                    XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onResume", new Object[]{new CommentPanelRes()});
+                    XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onPause", new Object[]{new CommentPanelPause()});
+                    XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onHiddenChanged", new Object[]{Boolean.TYPE, new CommentPanelHidden()});
+                } catch (Throwable th116) {
+                    TraceLoad.error("MadnessXEngine:cmtpanel", th116);
+                }
+                try {
+                    XposedHelpers.findAndHookMethod("androidx.fragment.app.Fragment", classLoader, "onResume", new Object[]{new SidebarFragRes()});
+                    MDbg("MadnessXEngine: hooked sidebar-fragment inject");
+                } catch (Throwable th117) {
+                    TraceLoad.error("MadnessXEngine:2074", th117);
+                    MDbg("MadnessXEngine: no sidebar-frag hook (" + th117 + ")");
+                }
+                String[] strArr19 = {"com.ss.android.ugc.aweme.sidebar.SidebarPageFragment", "com.ss.android.ugc.aweme.sidebar.profile.ProfileSidebarPageFragment", "com.ss.android.ugc.profile.business.profile.menu.ProfilePageMenuFragment"};
+                for (int i50 = 0; i50 < 3; i50++) {
+                    String str8 = strArr19[i50];
+                    try {
+                        Class clsFindClass37 = XposedHelpers.findClass(str8, classLoader);
+                        SidebarFragRes sidebarFragRes = new SidebarFragRes();
+                        for (Method method28 : clsFindClass37.getDeclaredMethods()) {
+                            String name2 = method28.getName();
+                            if (name2.equals("onResume") || name2.equals("onViewCreated") || name2.equals("onNodeShow") || name2.equals("onStart")) {
+                                try {
+                                    XposedBridge.hookMethod(method28, sidebarFragRes);
+                                } catch (Throwable th118) {
+                                    TraceLoad.error("MadnessXEngine:2089", th118);
+                                }
+                            }
+                        }
+                        MDbg("MadnessXEngine: hooked drawer fragment " + str8);
+                    } catch (Throwable th119) {
+                        TraceLoad.error("MadnessXEngine:2093", th119);
+                        MDbg("MadnessXEngine: no " + str8 + " (" + th119 + ")");
+                    }
+                }
+                try {
+                    int i51 = 0;
+                    for (Method method29 : XposedHelpers.findClass("com.ss.android.ugc.feed.platform.cell.shrink.VideoShrinkComponent", classLoader).getDeclaredMethods()) {
+                        Class<?>[] parameterTypes14 = method29.getParameterTypes();
+                        if (method29.getReturnType() == Void.TYPE && !Modifier.isStatic(method29.getModifiers())) {
+                            boolean z4 = parameterTypes14.length == 3 && parameterTypes14[0] == Float.TYPE && parameterTypes14[1] == Float.TYPE && !parameterTypes14[2].isPrimitive();
+                            boolean z5 = parameterTypes14.length == 3 && parameterTypes14[0] == Long.TYPE && parameterTypes14[1] == Boolean.TYPE && parameterTypes14[2] == Boolean.TYPE;
+                            if (z4 || z5) {
+                                XposedBridge.hookMethod(method29, new NoVideoShrink(z5));
+                                i51++;
+                            }
+                        }
+                    }
+                    MDbg("MadnessXEngine: hooked VideoShrinkComponent x" + i51 + " (no video lift)");
+                } catch (Throwable th120) {
+                    TraceLoad.error("MadnessXEngine:vsc", th120);
+                    MDbg("MadnessXEngine: no VideoShrinkComponent hook (" + th120 + ")");
+                }
+                try {
+                    Class clsFindClass38 = XposedHelpers.findClass("com.ss.android.ugc.aweme.feed.model.FeedItemList", classLoader);
+                    XposedBridge.hookAllMethods(clsFindClass38, "getItems", new FeedFilter());
+                    XposedBridge.hookAllMethods(clsFindClass38, "getAwemeList", new FeedFilter());
+                    XposedBridge.hookAllMethods(clsFindClass38, "setItems", new FeedFilterArg());
+                    MDbg("MadnessXEngine: hooked FeedItemList (content filter)");
+                } catch (Throwable th121) {
+                    TraceLoad.error("MadnessXEngine:2111", th121);
+                    MDbg("MadnessXEngine: no FeedItemList (" + th121 + ")");
+                }
+                for (String str9 : "X.0ysA".equals("X.0ysA") ? new String[]{"X.0ysA"} : new String[]{"X.0ysA", "X.0ysA"}) {
+                    try {
+                        Class clsFindClass39 = XposedHelpers.findClass(str9, classLoader);
+                        XposedBridge.hookAllMethods(clsFindClass39, "LIZIZ", new NativeReadFactory());
+                        XposedBridge.hookAllMethods(clsFindClass39, "LIZIZ", new ReadSlotEverywhere(classLoader));
+                        RLog("hooked read factory " + str9 + ".LIZIZ (+force slot)");
+                    } catch (Throwable th122) {
+                        TraceLoad.error("MadnessXEngine:2124", th122);
+                        RLog("read factory MISSING " + str9 + ":" + th122.getClass().getSimpleName());
+                    }
+                }
+                try {
+                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.data.model.MessageStatusDataKt", classLoader), "findMaxLessOrEqualsThan", new ReadWatermark());
+                    RLog("hooked MessageStatusDataKt.findMaxLessOrEqualsThan (read watermark)");
+                } catch (Throwable th123) {
+                    TraceLoad.error("MadnessXEngine:2131", th123);
+                    RLog("read watermark MISSING: " + th123);
+                }
+                try {
+                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.data.model.MessageStatusDataKt", classLoader), "binarySearchReadMessage", new ReadStoreCapture());
+                    RLog("hooked MessageStatusDataKt.binarySearchReadMessage (read store capture)");
+                } catch (Throwable th124) {
+                    TraceLoad.error("MadnessXEngine:2138", th124);
+                    RLog("read store capture MISSING: " + th124);
+                }
+                try {
+                    Class clsFindClass40 = XposedHelpers.findClass("com.ss.android.ugc.aweme.im.chatlist.impl.ui.viewholder.chatlistvo.ChatListSingleChatVH", classLoader);
+                    Class clsFindClass41 = XposedHelpers.findClass("X.0BfB", classLoader);
+                    int i52 = 0;
+                    for (Method method30 : clsFindClass40.getDeclaredMethods()) {
+                        Class<?>[] parameterTypes15 = method30.getParameterTypes();
+                        if (method30.getReturnType() == Void.TYPE && parameterTypes15.length == 2 && parameterTypes15[1] == Integer.TYPE && clsFindClass41.isAssignableFrom(parameterTypes15[0])) {
+                            method30.setAccessible(true);
+                            XposedBridge.hookMethod(method30, new InboxReadTime(classLoader));
+                            i52++;
+                            TLog("hooked native inbox binder " + method30.getName() + "(" + parameterTypes15[0].getName() + ",int)");
+                        }
+                    }
+                    if (i52 == 0) {
+                        TLog("native inbox binder signature MISSING");
+                    }
+                } catch (Throwable th125) {
+                    TraceLoad.error("MadnessXEngine:2158", th125);
+                    TLog("read-time hook error=" + th125.getClass().getSimpleName());
+                }
+                try {
+                    Class clsFindClass42 = XposedHelpers.findClass("X.0Bes", classLoader);
+                    XposedBridge.hookAllMethods(clsFindClass42, "LIZ", new InboxSeenScope(classLoader));
+                    XposedBridge.hookAllMethods(clsFindClass42, "LJII", new InboxActivityScope());
+                    XposedBridge.hookAllMethods(clsFindClass42, "LJII", new InboxSeenText());
+                    RLog("hooked inbox seen scope .LIZ/.LJII (inbox seen time)");
+                    XposedBridge.hookAllConstructors(XposedHelpers.findClass("X.0NFI", classLoader), new ActivityLine());
+                    RLog("hooked activity-line ctor (inbox activity line)");
+                } catch (Throwable th126) {
+                    TraceLoad.error("MadnessXEngine:2169", th126);
+                    RLog("inbox seen hook MISSING: " + th126);
+                }
+                try {
+                    XposedHelpers.findAndHookMethod(Window.class, "setFlags", new Object[]{Integer.TYPE, Integer.TYPE, new NoSecureFlag()});
+                    XposedHelpers.findAndHookMethod(Window.class, "addFlags", new Object[]{Integer.TYPE, new NoSecureFlag()});
+                    XposedHelpers.findAndHookMethod(SurfaceView.class, "setSecure", new Object[]{Boolean.TYPE, new NoSecureSurface()});
+                    MDbg("MadnessXEngine: hooked FLAG_SECURE (screenshot unblock)");
+                } catch (Throwable th127) {
+                    TraceLoad.error("MadnessXEngine:2193", th127);
+                    MDbg("MadnessXEngine: no FLAG_SECURE hook (" + th127 + ")");
+                }
+                try {
+                    DirectLink directLink = new DirectLink();
+                    XposedHelpers.findAndHookMethod(Activity.class, "startActivityForResult", new Object[]{Intent.class, Integer.TYPE, Bundle.class, directLink});
+                    XposedHelpers.findAndHookMethod(ContextWrapper.class, "startActivity", new Object[]{Intent.class, directLink});
+                    XposedHelpers.findAndHookMethod(ContextWrapper.class, "startActivity", new Object[]{Intent.class, Bundle.class, directLink});
+                    RLog("hooked startActivity (direct links), pref=" + prefOnByDefault("direct_links"));
+                } catch (Throwable th128) {
+                    TraceLoad.error("MadnessXEngine:2205", th128);
+                    RLog("direct-link hook MISSING: " + th128);
+                }
+                try {
+                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.bytedance.router.SmartRoute", classLoader), "open", new DirectRoute());
+                    RLog("hooked SmartRoute.open (direct links)");
+                } catch (Throwable th129) {
+                    TraceLoad.error("MadnessXEngine:2210", th129);
+                    RLog("SmartRoute hook MISSING: " + th129);
+                }
+                try {
+                    Class clsFindClass43 = XposedHelpers.findClass("X.01cm", classLoader);
+                    SparkThirdOpen sparkThirdOpen = new SparkThirdOpen();
+                    Class<?> clsFindClass44 = XposedHelpers.findClass("com.bytedance.hybrid.spark.third.router.SparkThirdContext", classLoader);
+                    int i53 = 0;
+                    for (Method method31 : clsFindClass43.getDeclaredMethods()) {
+                        for (Class<?> cls3 : method31.getParameterTypes()) {
+                            if (cls3 == clsFindClass44) {
+                                try {
+                                    XposedBridge.hookMethod(method31, sparkThirdOpen);
+                                    i53++;
+                                    break;
+                                } catch (Throwable th130) {
+                                    TraceLoad.error("MadnessXEngine:2221", th130);
+                                }
+                            }
+                        }
+                    }
+                    RLog("hooked spark third-party link opener x" + i53);
+                } catch (Throwable th131) {
+                    TraceLoad.error("MadnessXEngine:2223", th131);
+                    RLog("spark opener hook MISSING: " + th131);
+                }
+                try {
+                    RLog("hooked BioProfileLinkComponent (Context,String) openers x" + hookFP(XposedHelpers.findClass("com.ss.android.ugc.profile.business.profile.BioProfileLinkComponent", classLoader), new BioLinkOpen(), Void.TYPE, 2, Context.class, String.class));
+                } catch (Throwable th132) {
+                    TraceLoad.error("MadnessXEngine:2231", th132);
+                    RLog("bio link hook MISSING: " + th132);
+                }
+                try {
+                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.messagelist.skeleton.cell.IMSkeletonLayoutPowerCell", classLoader), "onBindItemView", new InChatStamp(classLoader));
+                    MDbg("MadnessXEngine: hooked IMSkeletonLayoutPowerCell.onBindItemView (in-chat stamp)");
                 } catch (Throwable th133) {
-                    TraceLoad.error("MadnessXEngine:2266", th133);
+                    TraceLoad.error("MadnessXEngine:2240", th133);
+                    MDbg("MadnessXEngine: no chat-cell hook (" + th133 + ")");
                 }
                 try {
-                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.ui.slots.AvatarReusedSkeletonUIContent", classLoader), "up", new RecallCellStyle());
-                } catch (Throwable th134) {
-                    TraceLoad.error("MadnessXEngine:2269", th134);
-                }
-                MDbg("MadnessXEngine: recall/deleted-message hooks armed (capture on " + i53 + " classes)");
-            } catch (Throwable th135) {
-                TraceLoad.error("MadnessXEngine:2271", th135);
-                MDbg("MadnessXEngine: no recall hooks (" + th135 + ")");
-            }
-            try {
-                XposedHelpers.findAndHookMethod(Activity.class, "onCreate", new Object[]{Bundle.class, new LazyArmCreate()});
-                XposedHelpers.findAndHookMethod(Activity.class, "onResume", new Object[]{new CredLazy()});
-                MLog("MadnessXEngine: armed Google web-login switch");
-            } catch (Throwable th136) {
-                TraceLoad.error("MadnessXEngine:2279", th136);
-                MLog("MadnessXEngine: no Activity hooks for google-web (" + th136 + ")");
-            }
-            try {
-                Class<?> clsFind = HookUtils.find(classLoader, "X.0GP9");
-                if (clsFind != null) {
-                    XposedBridge.hookAllMethods(clsFind, "LIZ", new ActiveFormatterCapture(classLoader));
-                    TLog("hooked X.0GP9.LIZ");
-                }
-                MDbg("MadnessXEngine: native active-status formatter capture X.0GP9.LIZ");
-                if (clsFind != null) {
-                    RepostPeek.cl = classLoader;
-                    Class<?> clsFind2 = HookUtils.find(classLoader, "X.0GOy");
-                    int i55 = 0;
-                    for (Method method28 : clsFind.getDeclaredMethods()) {
-                        Class<?>[] parameterTypes14 = method28.getParameterTypes();
-                        if (parameterTypes14.length != 0 && clsFind2 != null) {
-                            if (RepostPeek.carries(parameterTypes14[0], clsFind2) && !"LIZ".equals(method28.getName())) {
-                                XposedBridge.hookMethod(method28, new HiddenStatusPatch());
-                                i55++;
+                    loadDeleted();
+                    Class<?> clsFindMsgClass = findMsgClass(classLoader);
+                    String[] strArr20 = {"X.0aqS", "X.0BhJ"};
+                    int i54 = 0;
+                    for (int i55 = 0; i55 < 2; i55++) {
+                        String str10 = strArr20[i55];
+                        try {
+                            Class clsFindClass45 = XposedHelpers.findClass(str10, classLoader);
+                            int iAll = HookUtils.all(clsFindClass45, "LJJLL", new RecallCapture());
+                            if (iAll == 0) {
+                                RecallCapture recallCapture = new RecallCapture();
+                                Class cls4 = Void.TYPE;
+                                Class[] clsArr = new Class[2];
+                                clsArr[0] = clsFindMsgClass;
+                                try {
+                                    clsArr[1] = String.class;
+                                    try {
+                                        iAll = hookFP(clsFindClass45, recallCapture, cls4, 3, clsArr);
+                                    } catch (Throwable th134) {
+                                        th = th134;
+                                        TraceLoad.error("MadnessXEngine:2256", th);
+                                    }
+                                } catch (Throwable th135) {
+                                    th = th135;
+                                    TraceLoad.error("MadnessXEngine:2256", th);
+                                }
                             }
+                            if (iAll > 0) {
+                                i54++;
+                                MDbg("MadnessXEngine: recall capture hooked " + iAll + " on " + str10);
+                            }
+                        } catch (Throwable th136) {
+                            th = th136;
                         }
                     }
-                    TLog("hidden-status patch on " + i55 + " extra formatter entry points");
+                    try {
+                        Class clsFindClass46 = XposedHelpers.findClass("X.0BZI", classLoader);
+                        XposedBridge.hookAllMethods(clsFindClass46, "isRecalled", new RecallHide());
+                        XposedBridge.hookAllMethods(clsFindClass46, "getContent", new RecallContent());
+                        XposedBridge.hookAllMethods(clsFindClass46, "getContentPB", new RecallContentPB());
+                        XposedBridge.hookAllMethods(clsFindClass46, "getMsgType", new RecallMsgType());
+                    } catch (Throwable th137) {
+                        TraceLoad.error("MadnessXEngine:2266", th137);
+                    }
+                    try {
+                        XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.sdk.chat.ui.slots.AvatarReusedSkeletonUIContent", classLoader), "up", new RecallCellStyle());
+                    } catch (Throwable th138) {
+                        TraceLoad.error("MadnessXEngine:2269", th138);
+                    }
+                    MDbg("MadnessXEngine: recall/deleted-message hooks armed (capture on " + i54 + " classes)");
+                } catch (Throwable th139) {
+                    TraceLoad.error("MadnessXEngine:2271", th139);
+                    MDbg("MadnessXEngine: no recall hooks (" + th139 + ")");
                 }
-            } catch (Throwable th137) {
-                TraceLoad.error("MadnessXEngine:2318", th137);
-                MDbg("MadnessXEngine: no native active-status formatter (" + th137 + ")");
+                try {
+                    XposedHelpers.findAndHookMethod(Activity.class, "onCreate", new Object[]{Bundle.class, new LazyArmCreate()});
+                    XposedHelpers.findAndHookMethod(Activity.class, "onResume", new Object[]{new CredLazy()});
+                    MLog("MadnessXEngine: armed Google web-login switch");
+                } catch (Throwable th140) {
+                    TraceLoad.error("MadnessXEngine:2279", th140);
+                    MLog("MadnessXEngine: no Activity hooks for google-web (" + th140 + ")");
+                }
+                try {
+                    Class<?> clsFind = HookUtils.find(classLoader, "X.0GP9");
+                    if (clsFind != null) {
+                        XposedBridge.hookAllMethods(clsFind, "LIZ", new ActiveFormatterCapture(classLoader));
+                        TLog("hooked X.0GP9.LIZ");
+                    }
+                    MDbg("MadnessXEngine: native active-status formatter capture X.0GP9.LIZ");
+                    if (clsFind != null) {
+                        RepostPeek.cl = classLoader;
+                        Class<?> clsFind2 = HookUtils.find(classLoader, "X.0GOy");
+                        int i56 = 0;
+                        for (Method method32 : clsFind.getDeclaredMethods()) {
+                            Class<?>[] parameterTypes16 = method32.getParameterTypes();
+                            if (parameterTypes16.length != 0 && clsFind2 != null) {
+                                if (RepostPeek.carries(parameterTypes16[0], clsFind2) && !"LIZ".equals(method32.getName())) {
+                                    XposedBridge.hookMethod(method32, new HiddenStatusPatch());
+                                    i56++;
+                                }
+                            }
+                        }
+                        TLog("hidden-status patch on " + i56 + " extra formatter entry points");
+                    }
+                } catch (Throwable th141) {
+                    TraceLoad.error("MadnessXEngine:2318", th141);
+                    MDbg("MadnessXEngine: no native active-status formatter (" + th141 + ")");
+                }
+                try {
+                    XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.chatroom.common.titlebar.BaseSingleChatTitleBarCenterAssem", classLoader), "getUser", new ActiveUserCapture(classLoader));
+                    MDbg("MadnessXEngine: active-status peer binding via title bar getUser()");
+                    return;
+                } catch (Throwable th142) {
+                    TraceLoad.error("MadnessXEngine:2325", th142);
+                    MDbg("MadnessXEngine: no title-bar peer binding (" + th142 + ")");
+                    return;
+                }
+            } catch (Throwable th143) {
+                TraceLoad.error("MadnessXEngine:1620", th143);
+                MDbg("MadnessXEngine: no feed dislike button (" + th143 + ")");
             }
-            try {
-                XposedBridge.hookAllMethods(XposedHelpers.findClass("com.ss.android.ugc.aweme.im.chatroom.common.titlebar.BaseSingleChatTitleBarCenterAssem", classLoader), "getUser", new ActiveUserCapture(classLoader));
-                MDbg("MadnessXEngine: active-status peer binding via title bar getUser()");
-            } catch (Throwable th138) {
-                TraceLoad.error("MadnessXEngine:2325", th138);
-                MDbg("MadnessXEngine: no title-bar peer binding (" + th138 + ")");
-            }
-        } catch (Throwable th139) {
-            TraceLoad.error("MadnessXEngine:1620", th139);
-            MDbg("MadnessXEngine: no feed dislike button (" + th139 + ")");
+            XposedHelpers.findAndHookMethod("com.bytedance.tux.sheet.actionsheet.TuxActionSheet", classLoader, "onCreateView", new Object[]{LayoutInflater.class, ViewGroup.class, Bundle.class, new DlChoiceQualities(classLoader)});
+            MDbg("MadnessXEngine: hooked TuxActionSheet (download choice -> qualities)");
+        } catch (Throwable th144) {
+            TraceLoad.error("MadnessXEngine:dlChoice", th144);
+            MDbg("MadnessXEngine: no TuxActionSheet (" + th144 + ")");
         }
+        try {
+            XposedBridge.hookAllConstructors(XposedHelpers.findClass("com.ss.android.ugc.aweme.homepage.ui.view.tab.top.MainTabStrip", classLoader), new TopTabsHide());
+            MDbg("MadnessXEngine: hooked MainTabStrip (hide top tabs)");
+        } catch (Throwable th145) {
+            TraceLoad.error("MadnessXEngine:topTabs", th145);
+            MDbg("MadnessXEngine: no MainTabStrip (" + th145 + ")");
+        }
+        installNativeAuthorRows(classLoader);
+        ExactCounters.install(classLoader);
     }
 }
