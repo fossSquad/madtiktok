@@ -109,13 +109,9 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
                 }
                 if (actionMasked == 2 && !SpeedLock.toggled && SpeedLock.edgeDown && SpeedLock.fastAt > SpeedLock.downAt && motionEvent.getPointerCount() == 1) {
                     Activity activity = (Activity) methodHookParam.thisObject;
-                    float f2 = activity.getResources().getDisplayMetrics().density;
-                    float rawY = motionEvent.getRawY() - SpeedLock.downY;
-                    boolean z2 = !SpeedLock.locked && rawY >= 120.0f * f2;
-                    boolean z3 = SpeedLock.locked && rawY <= f2 * (-90.0f);
-                    if ((z2 || z3) && SpeedLock.on()) {
+                    if (motionEvent.getRawY() - SpeedLock.downY >= activity.getResources().getDisplayMetrics().density * 120.0f && SpeedLock.on()) {
                         SpeedLock.toggled = true;
-                        SpeedLock.locked = z2;
+                        SpeedLock.locked = !SpeedLock.locked;
                         if (SpeedLock.locked) {
                             float fPrefSpeed = SpeedLock.prefSpeed();
                             if (fPrefSpeed <= 0.0f) {
@@ -156,9 +152,9 @@ final class SpeedLock<A, B extends A & Comparable<B>> {
 
     static void install(ClassLoader classLoader, Class<?> cls) {
         try {
-            Class<?> clsFind = HookUtils.find(classLoader, "X.00Un");
+            Class<?> clsFind = HookUtils.find(classLoader, "X.03Yp");
             if (clsFind == null) {
-                MadnessXEngine.MDbg("MadnessXEngine: speed lock: no player proxy X.00Un");
+                MadnessXEngine.MDbg("MadnessXEngine: speed lock: no player proxy X.03Yp");
                 return;
             }
             for (Method method : clsFind.getDeclaredMethods()) {

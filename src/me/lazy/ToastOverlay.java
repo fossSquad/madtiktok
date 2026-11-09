@@ -21,7 +21,7 @@ final class ToastOverlay {
         }
         resolved = true;
         try {
-            Class<?> clsFind = HookUtils.find(classLoader, "X.05ny");
+            Class<?> clsFind = HookUtils.find(classLoader, "X.07bt");
             if (clsFind == null) {
                 return;
             }

@@ -1,0 +1,7 @@
+Weather rendering adapted from MatteoBattilana/WeatherView.
+Source: https://github.com/MatteoBattilana/WeatherView
+Original particle renderer: Mitchell (2017).
+License: Apache License 2.0; see LICENSE.
+Changes for MadnessTikTok: Java port of the precipitation shaders, cached particle bitmaps,
+frame-time-based movement, bounded particle pool and existing behind-video placement.
+The full Kotlin library and its Confetti dependency are not included.

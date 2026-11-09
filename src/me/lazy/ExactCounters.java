@@ -83,7 +83,7 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
         Object[] objArr = 0;
         Object[] objArr2 = 0;
         try {
-            Class clsFindClass = XposedHelpers.findClass("X.0EqL", classLoader);
+            Class clsFindClass = XposedHelpers.findClass("X.0GCm", classLoader);
             ArrayList arrayList = new ArrayList();
             for (Method method : clsFindClass.getDeclaredMethods()) {
                 if (isLongCounter(method)) {
@@ -99,7 +99,7 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
             }
             MadnessXEngine.MDbg("MadnessXEngine: exact legacy counters " + clsFindClass.getName() + " x" + arrayList.size());
             try {
-                Class clsFindClass2 = XposedHelpers.findClass("X.09EH", classLoader);
+                Class clsFindClass2 = XposedHelpers.findClass("X.0Akm", classLoader);
                 Method method2 = null;
                 for (Method method3 : clsFindClass2.getDeclaredMethods()) {
                     if (isLongCounter(method3)) {
@@ -115,9 +115,9 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
                 XposedBridge.hookMethod(method2, new IntegralCounter());
                 MadnessXEngine.MDbg("MadnessXEngine: exact feed counter " + clsFindClass2.getName() + "." + method2.getName());
                 try {
-                    Class clsFindClass3 = XposedHelpers.findClass("X.09EP", classLoader);
-                    Class<?> clsFindClass4 = XposedHelpers.findClass("X.09EJ", classLoader);
-                    Class<?> clsFindClass5 = XposedHelpers.findClass("X.09EL", classLoader);
+                    Class clsFindClass3 = XposedHelpers.findClass("X.01TI", classLoader);
+                    Class<?> clsFindClass4 = XposedHelpers.findClass("X.003O", classLoader);
+                    Class<?> clsFindClass5 = XposedHelpers.findClass("X.003L", classLoader);
                     if (!clsFindClass5.isEnum()) {
                         throw new IllegalStateException("number notation enum");
                     }

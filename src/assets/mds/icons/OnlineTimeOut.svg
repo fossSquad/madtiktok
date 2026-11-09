@@ -1,10 +1,9 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="24" height="24" fill="white"/>
 <circle cx="10.25" cy="11.25" r="6.25" fill="#D9D9D9"/>
 <rect x="9" y="8" width="1.6117" height="4.83509" rx="0.805849" fill="#767676"/>
 <rect x="10.0914" y="11.2234" width="3.82569" height="1.6117" rx="0.805849" transform="rotate(42.6239 10.0914 11.2234)" fill="#767676"/>
 <rect x="14" y="12" width="5" height="7" rx="1" fill="#767676"/>
-<rect x="16" y="16" width="1" height="4" rx="0.5" transform="rotate(-90 16 16)" fill="#D9D9D9"/>
+<rect x="16" y="15" width="4" height="1" rx="0.5" fill="#D9D9D9"/>
 <rect x="17" y="13.7071" width="1" height="3.36699" rx="0.5" transform="rotate(-45 17 13.7071)" fill="#D9D9D9"/>
 <rect width="1" height="3.30109" rx="0.5" transform="matrix(-0.707107 -0.707107 -0.707107 0.707107 20.0413 15.7071)" fill="#D9D9D9"/>
 </svg>

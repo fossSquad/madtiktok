@@ -1,8 +1,7 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="24" height="24" fill="white"/>
 <rect x="5" y="5" width="14" height="14" rx="2" fill="#D9D9D9"/>
 <path d="M19 17C19 18.1046 18.1046 19 17 19H13C16.3137 19 19 16.3137 19 13V17Z" fill="#767676"/>
-<rect width="1.34954" height="8.3255" rx="0.674771" transform="matrix(-0.999992 -0.00391209 -0.00391209 0.999992 8.76123 9.75273)" fill="#767676"/>
-<rect x="12.1161" y="15.4347" width="5.66564" height="1.27563" rx="0.637813" transform="rotate(135.269 12.1161 15.4347)" fill="#767676"/>
+<rect x="12.116" y="15.4347" width="5.66564" height="1.27563" rx="0.637813" transform="rotate(135.269 12.116 15.4347)" fill="#767676"/>
 <rect width="5.66564" height="1.27563" rx="0.637813" transform="matrix(0.703777 0.710421 0.710421 -0.703777 4.0188 15.3966)" fill="#767676"/>
+<rect width="1.34954" height="8.3255" rx="0.674771" transform="matrix(-0.999992 -0.00391209 -0.00391209 0.999992 8.76123 9.75273)" fill="#767676"/>
 </svg>
