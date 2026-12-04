@@ -3,6 +3,7 @@ package me.lazy;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
+import java.lang.Comparable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -15,10 +16,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
+final class ExactCounters<A, B extends A & Comparable<B>> {
     private static final ThreadLocal<NumberFormat> FORMAT = new CounterFormat();
 
-    private static final class CompactCounter<Z> extends BaseHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
+    private static final class CompactCounter<Z> extends BaseHook {
         final Field category;
         final Field notation;
 
@@ -30,7 +31,7 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
         @Override
         protected void hBefore(XC_MethodHook.MethodHookParam methodHookParam) {
             try {
-                if (MadnessXEngine.prefEq("seconds", "1") && methodHookParam.args[1] != null && (2 & ((Integer) methodHookParam.args[4]).intValue()) == 0) {
+                if (MadnessXEngine.prefEq("seconds", "1") && methodHookParam.args[1] != null && (((Integer) methodHookParam.args[methodHookParam.args.length - 1]).intValue() & 2) == 0) {
                     Object obj = methodHookParam.args[0];
                     if ((obj instanceof Byte) || (obj instanceof Short) || (obj instanceof Integer) || (obj instanceof Long) || (obj instanceof BigInteger)) {
                         if (obj instanceof BigInteger) {
@@ -53,7 +54,7 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
         }
     }
 
-    private static final class CounterFormat<A, B extends A & Comparable<B>> extends ThreadLocal {
+    private static final class CounterFormat<Z> extends ThreadLocal<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
         private CounterFormat() {
         }
 
@@ -63,7 +64,7 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
         }
     }
 
-    private static final class IntegralCounter<Z> extends BaseHook<Map<List<Map<Z, List<Z>>>, Set<Map<Z, Z[]>>>> {
+    private static final class IntegralCounter<T extends IntegralCounter<T>> extends BaseHook {
         private IntegralCounter() {
         }
 
@@ -79,11 +80,12 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
     }
 
     static void install(ClassLoader classLoader) {
+        Method declaredMethod;
         Field field = null;
         Object[] objArr = 0;
         Object[] objArr2 = 0;
         try {
-            Class clsFindClass = XposedHelpers.findClass("X.0GCm", classLoader);
+            Class clsFindClass = XposedHelpers.findClass("X.0FIv", classLoader);
             ArrayList arrayList = new ArrayList();
             for (Method method : clsFindClass.getDeclaredMethods()) {
                 if (isLongCounter(method)) {
@@ -99,7 +101,7 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
             }
             MadnessXEngine.MDbg("MadnessXEngine: exact legacy counters " + clsFindClass.getName() + " x" + arrayList.size());
             try {
-                Class clsFindClass2 = XposedHelpers.findClass("X.0Akm", classLoader);
+                Class clsFindClass2 = XposedHelpers.findClass("X.08Oq", classLoader);
                 Method method2 = null;
                 for (Method method3 : clsFindClass2.getDeclaredMethods()) {
                     if (isLongCounter(method3)) {
@@ -115,9 +117,9 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
                 XposedBridge.hookMethod(method2, new IntegralCounter());
                 MadnessXEngine.MDbg("MadnessXEngine: exact feed counter " + clsFindClass2.getName() + "." + method2.getName());
                 try {
-                    Class clsFindClass3 = XposedHelpers.findClass("X.01TI", classLoader);
-                    Class<?> clsFindClass4 = XposedHelpers.findClass("X.003O", classLoader);
-                    Class<?> clsFindClass5 = XposedHelpers.findClass("X.003L", classLoader);
+                    Class clsFindClass3 = XposedHelpers.findClass("X.01TM", classLoader);
+                    Class<?> clsFindClass4 = XposedHelpers.findClass("X.002V", classLoader);
+                    Class<?> clsFindClass5 = XposedHelpers.findClass("X.002S", classLoader);
                     if (!clsFindClass5.isEnum()) {
                         throw new IllegalStateException("number notation enum");
                     }
@@ -148,7 +150,11 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
                     }
                     field.setAccessible(true);
                     field2.setAccessible(true);
-                    Method declaredMethod = clsFindClass3.getDeclaredMethod("LIZ", Number.class, clsFindClass4, Integer.TYPE, Boolean.class, Integer.TYPE);
+                    try {
+                        declaredMethod = clsFindClass3.getDeclaredMethod("LIZIZ", Number.class, clsFindClass4, Integer.TYPE, Boolean.class, Integer.TYPE);
+                    } catch (NoSuchMethodException e2) {
+                        declaredMethod = clsFindClass3.getDeclaredMethod("LIZIZ", Number.class, clsFindClass4, String.class, Integer.TYPE, Boolean.class, Integer.TYPE);
+                    }
                     if (!Modifier.isStatic(declaredMethod.getModifiers()) || declaredMethod.getReturnType() != CharSequence.class) {
                         throw new IllegalStateException("number renderer contract");
                     }
@@ -166,10 +172,10 @@ final class ExactCounters<Z> extends Object<Map<List<Map<Z, List<Z>>>, Set<Map<Z
     }
 
     private static boolean isLongCounter(Method method) {
-        int i = 0;
+        int i;
         Class<?>[] parameterTypes = method.getParameterTypes();
-        if (Modifier.isStatic(method.getModifiers()) && method.getReturnType() == String.class && parameterTypes.length == 1 && parameterTypes[0] == Long.TYPE) {
-            i = 1;
+        if (Modifier.isStatic(method.getModifiers()) && method.getReturnType() == String.class) {
+            i = (parameterTypes.length == 1 && parameterTypes[0] == Long.TYPE) ? 1 : 0;
         }
         return i;
     }

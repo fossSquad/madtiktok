@@ -2,7 +2,7 @@ package me.lazy;
 
 import de.robv.android.xposed.XC_MethodHook;
 
-public abstract class BaseHook<T extends BaseHook<T>> extends XC_MethodHook<BaseHook<T>> {
+public abstract class BaseHook extends XC_MethodHook<BaseHook[][][]> {
     private final String na;
     private final String nb;
 

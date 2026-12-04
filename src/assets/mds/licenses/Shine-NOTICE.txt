@@ -1,0 +1,3 @@
+Shine MP3 encoder: https://github.com/toots/shine
+Revision ab5e3526b64af1a2eaa43aa6f441a7312e013519
+License: GNU LGPL v2; see COPYING.

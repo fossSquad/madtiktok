@@ -21,13 +21,12 @@ final class ToastOverlay {
         }
         resolved = true;
         try {
-            Class<?> clsFind = HookUtils.find(classLoader, "X.07bt");
+            Class<?> clsFind = HookUtils.find(classLoader, "X.06uR");
             if (clsFind == null) {
                 return;
             }
-            Constructor<?> declaredConstructor = clsFind.getDeclaredConstructor(Activity.class);
-            ctor = declaredConstructor;
-            declaredConstructor.setAccessible(true);
+            ctor = clsFind.getDeclaredConstructor(Activity.class);
+            ctor.setAccessible(true);
             for (Method method : clsFind.getDeclaredMethods()) {
                 Class<?>[] parameterTypes = method.getParameterTypes();
                 if (method.getReturnType() == Void.TYPE && !Modifier.isStatic(method.getModifiers())) {
@@ -60,13 +59,11 @@ final class ToastOverlay {
     static void show(Activity activity, CharSequence charSequence, long j) {
         try {
             resolve(activity.getClassLoader());
-            Constructor<?> constructor = ctor;
-            if (constructor != null) {
-                Object objNewInstance = constructor.newInstance(activity);
+            if (ctor != null) {
+                Object objNewInstance = ctor.newInstance(activity);
                 text.invoke(objNewInstance, charSequence);
-                Method method = dur;
-                if (method != null) {
-                    method.invoke(objNewInstance, Long.valueOf(j));
+                if (dur != null) {
+                    dur.invoke(objNewInstance, Long.valueOf(j));
                 }
                 show.invoke(objNewInstance, new Object[0]);
                 return;

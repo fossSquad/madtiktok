@@ -1,0 +1,9 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="8.29272" y="4.50752" width="0.798344" height="3.54581" rx="0.399172" fill="#D9D9D9" stroke-width="0.187753" stroke-linejoin="round" stroke="#D9D9D9"/>
+<rect x="5.50757" y="7.29243" width="3.54581" height="0.798344" rx="0.399172" fill="#D9D9D9" stroke-width="0.187753" stroke-linejoin="round" stroke="#D9D9D9"/>
+<rect width="0.844603" height="4.18" rx="0.422301" transform="matrix(-0.706551 0.707662 0.707662 0.706551 5.59668 4)" fill="#D9D9D9" stroke="#D9D9D9" stroke-width="0.187753" stroke-linejoin="round"/>
+<rect x="13.7729" y="15.8105" width="0.798344" height="3.54581" rx="0.399172" fill="#D9D9D9" stroke-width="0.187753" stroke-linejoin="round" stroke="#D9D9D9"/>
+<rect x="13.8104" y="15.773" width="3.54581" height="0.798344" rx="0.399172" fill="#D9D9D9" stroke-width="0.187753" stroke-linejoin="round" stroke="#D9D9D9"/>
+<rect width="0.844603" height="4.18083" rx="0.422301" transform="matrix(0.706551 -0.707662 -0.707662 -0.706551 17.0483 19.6399)" fill="#D9D9D9" stroke="#D9D9D9" stroke-width="0.187753" stroke-linejoin="round"/>
+<path d="M14 6C15.1046 6 16 6.89543 16 8V14.7725H14.21C13.8235 14.7725 13.4729 14.9293 13.2197 15.1826L13.1826 15.2197C12.9293 15.4729 12.7725 15.8236 12.7725 16.21V18H9C7.89543 18 7 17.1046 7 16V9.09082H8.6543C9.04962 9.09079 9.40572 8.92575 9.66016 8.66211C9.925 8.40758 10.0907 8.05062 10.0908 7.6543V6H14Z" fill="#767676"/>
+</svg>

@@ -1,0 +1,12 @@
+{
+  "format": "madness-animation-preset",
+  "version": 1,
+  "settings": {
+    "anim_style": "4",
+    "anim_speed": "1.09",
+    "anim_curve": "0.250,0.100,0.330,0.880",
+    "tab_anim_style": "8",
+    "swipe_anim": "0",
+    "tab_anim": "0"
+  }
+}

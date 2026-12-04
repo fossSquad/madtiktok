@@ -1,19 +1,15 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<mask id="stroke0_152_134" fill="white">
-<path d="M5 12C5 8.13401 8.13401 5 12 5V5C15.866 5 19 8.13401 19 12V13H5V12Z"/>
-</mask>
-<path d="M19 13V12C19 8.13401 15.866 5 12 5V5C8.13401 5 5 8.13401 5 12V13H19Z" stroke-width="2" stroke="#D9D9D9" mask="url(#stroke0_152_134)"/>
-<path d="M5 12C5 15.866 8.13401 19 12 19V19C15.866 19 19 15.866 19 12V12H5V12Z" fill="#D9D9D9"/>
-<circle cx="7.5" cy="10.5" r="0.5" fill="#D9D9D9"/>
-<circle cx="6.5" cy="11.5" r="0.5" fill="#D9D9D9"/>
-<circle cx="8.5" cy="11.5" r="0.5" fill="#D9D9D9"/>
-<circle cx="9.5" cy="10.5" r="0.5" fill="#D9D9D9"/>
-<circle cx="10.5" cy="11.5" r="0.5" fill="#D9D9D9"/>
-<circle cx="11.5" cy="10.5" r="0.5" fill="#D9D9D9"/>
-<circle cx="12.5" cy="11.5" r="0.5" fill="#D9D9D9"/>
-<circle cx="13.5" cy="10.5" r="0.5" fill="#D9D9D9"/>
-<circle cx="14.5" cy="11.5" r="0.5" fill="#D9D9D9"/>
-<circle cx="15.5" cy="10.5" r="0.5" fill="#D9D9D9"/>
-<circle cx="16.5" cy="11.5" r="0.5" fill="#D9D9D9"/>
-<circle cx="17.5" cy="10.5" r="0.5" fill="#D9D9D9"/>
+<path d="M13 19C9.13401 19 6 15.866 6 12V12C6 8.13401 9.13401 5 13 5V5V19V19Z" fill="#D9D9D9"/>
+<circle cx="17.5" cy="17.5" r="0.5" fill="#D9D9D9"/>
+<circle cx="15" cy="18" r="1" fill="#D9D9D9"/>
+<circle cx="15" cy="12" r="1" fill="#D9D9D9"/>
+<circle cx="15" cy="15" r="1" fill="#D9D9D9"/>
+<circle cx="15" cy="9" r="1" fill="#D9D9D9"/>
+<circle cx="15" cy="6" r="1" fill="#D9D9D9"/>
+<circle cx="17.5" cy="15.5" r="0.5" fill="#D9D9D9"/>
+<circle cx="17.5" cy="13.5" r="0.5" fill="#D9D9D9"/>
+<circle cx="17.5" cy="11.5" r="0.5" fill="#D9D9D9"/>
+<circle cx="17.5" cy="9.5" r="0.5" fill="#D9D9D9"/>
+<circle cx="17.5" cy="7.5" r="0.5" fill="#D9D9D9"/>
+<circle cx="17.5" cy="5.5" r="0.5" fill="#D9D9D9"/>
 </svg>
