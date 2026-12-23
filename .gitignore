@@ -1,0 +1,23 @@
+# Build outputs
+build/
+.gradle/
+*.class
+*.dex
+*.apk
+
+# Machine-specific / local config
+local.properties
+.idea/
+*.iml
+.vscode/
+*.swp
+*.bak
+*~
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Local extraction logs/artifacts
+*.log
+releases/
