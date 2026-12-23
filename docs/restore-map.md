@@ -15,8 +15,13 @@ in 5.0) plus `assets/xposed_init`.
 3. `deobf_smali.py` on the smali tree
 4. assemble clean dex with smali.jar
 5. jadx 1.5.7 (`--no-res`) → Java source
-6. `deobf_java.py`, `fix_backports.py`, `normalize_names.py`, `clean_jadx.py`,
+6. `deobf_java.py`, `fix_backports.py`, `normalize_names.py`,
+   `fix_support_classes.py`, `fix_placeholders.py`, `clean_jadx.py`,
    `find_unused_imports.py`, `check_balance.py`
+7. copy mod assets: module `assets/**` (`xposed_init`, 3.5
+   `mds/code-watermark.txt`) and outer APK `assets/mds/**` (mod fonts, icons,
+   flags, sounds, `LazyAnnihilator.onnx`, etc.) → `src/assets/**`; copy
+   outer `lib/*/libmadnessmp3.so` → `src/proprietary/`.
 
 ## 2. Obfuscation engines
 
@@ -147,6 +152,32 @@ Telegram posts occasionally rounds them (e.g. 47.4.4 vs manifest 47.4.41,
   per-release extraction logs (`<release>.log`) in the releases directory.
 - `deobf_smali.py` stats and per-release output counts were recorded while
   generating the release commits; `tools/extract_releases.py` reproduces them.
+
+### Mod assets extracted from the outer patched APK
+
+The inner module APK only carries code plus `assets/xposed_init` (and in 3.5
+`assets/mds/code-watermark.txt`). The mod-owned resources live next to it in
+the patched outer APK under `assets/mds/**` and are loaded by the module through
+the host AssetManager (e.g. `mds/LazyAnnihilator.onnx` in 5.0). They are copied
+to `src/assets/mds/**` for every release; host TikTok assets outside
+`assets/mds` are not copied.
+
+| Version | Module asset files | `assets/mds` files | `assets/mds` bytes |
+|---|---:|---:|---:|
+| 1.0 | 1 | 0 | 0 |
+| 1.1 | 1 | 0 | 0 |
+| 1.2 | 1 | 5 | 2580329 |
+| 1.3 | 1 | 3 | 2518988 |
+| 2.0 | 1 | 5 | 7781168 |
+| 2.1 | 1 | 5 | 7294322 |
+| 3.0.1 | 1 | 6 | 7340831 |
+| 3.2 | 1 | 4 | 4849090 |
+| 3.5 | 2 | 5 | 4849141 |
+| 3.7 | 1 | 27 | 4968576 |
+| 4.0 | 1 | 57 | 5138340 |
+| 4.2 | 1 | 338 | 5581615 |
+| 4.3 | 1 | 352 | 5641018 |
+| 5.0 | 1 | 404 | 14491088 |
 
 ## 5. Per-release recovered tree stats
 

@@ -73,6 +73,38 @@ def stage_proprietary(apk: pathlib.Path, src: pathlib.Path):
                 print(f'extracted proprietary native lib: {name}')
 
 
+def stage_assets(apk: pathlib.Path, module_dir: pathlib.Path, src: pathlib.Path):
+    """Copy mod-owned assets into src/assets.
+
+    Module assets (xposed_init, extra module files) come from the inner module
+    APK; the patched outer APK also carries mod resources under assets/mds/**
+    (fonts, icons, flags, ONNX model, sounds) which the module loads via the
+    host AssetManager.  Host TikTok assets outside assets/mds are not copied.
+    """
+    assets_dst = src / 'assets'
+    mod_assets = module_dir / 'assets'
+    n = 0
+    if mod_assets.is_dir():
+        for p in sorted(mod_assets.rglob('*')):
+            if p.is_file():
+                rel = p.relative_to(mod_assets)
+                dst = assets_dst / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, dst)
+                n += 1
+    mds = 0
+    with zipfile.ZipFile(apk) as z:
+        for name in sorted(z.namelist()):
+            if name.startswith('assets/mds/') and not name.endswith('/'):
+                rel = name[len('assets/'):]
+                dst = assets_dst / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(z.read(name))
+                mds += 1
+    if n or mds:
+        print(f'extracted mod assets: module={n}, assets/mds={mds}')
+
+
 def stage_jadx(dex: pathlib.Path, out: pathlib.Path, jadx: str):
     jadx_dir = out / 'jadx'
     if jadx_dir.exists():
@@ -130,11 +162,9 @@ def main() -> int:
     shutil.copytree(sources, src)
     # native mod library from the outer APK (5.0+)
     stage_proprietary(args.apk, src)
-    # copy module metadata (xposed_init); normalize_names updates entry class
-    xposed_init = out / 'module' / 'assets' / 'xposed_init'
-    if xposed_init.is_file():
-        (src / 'assets').mkdir(parents=True, exist_ok=True)
-        shutil.copy2(xposed_init, src / 'assets' / 'xposed_init')
+    # copy module assets and mod-owned outer assets/mds/**; normalize_names
+    # rewrites xposed_init to the normalized entry class
+    stage_assets(args.apk, out / 'module', src)
 
     post_chain = [
         (['deobf_java.py', str(src)], True),
